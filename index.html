@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f4e79">
+<title>RD Payment Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --blue:#1f4e79; --bg:#f4f6f9; --card:#fff; --text:#1d2430; --muted:#6b7480;
+          --red:#c0392b; --amber:#d68910; --green:#1e8449; --line:#e2e6eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); font-size:15px; }
+  header { background:var(--blue); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  nav { display:flex; gap:6px; flex-wrap:wrap; }
+  nav button { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.4); }
+  nav button.active { background:#fff; color:var(--blue); }
+  main { max-width:960px; margin:0 auto; padding:16px; }
+  button, .btn { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; text-decoration:none; color:var(--text); display:inline-block; }
+  .primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .danger { background:var(--red); color:#fff; border-color:var(--red); }
+  .wa { background:#25d366; color:#fff; border-color:#25d366; }
+  .small { padding:5px 9px; font-size:13px; }
+  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:14px; }
+  .stat { background:var(--card); border-radius:12px; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .stat .n { font-size:24px; font-weight:700; }
+  .stat .l { color:var(--muted); font-size:13px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .row { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .row:first-of-type { border-top:none; }
+  .row .info { flex:1; min-width:180px; }
+  .row .name { font-weight:600; cursor:pointer; }
+  .muted { color:var(--muted); font-size:13px; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; font-weight:600; }
+  .b-over { background:#fdecea; color:var(--red); }
+  .b-due { background:#fef5e7; color:var(--amber); }
+  .b-ok { background:#e9f7ef; color:var(--green); }
+  .b-done { background:#eaf0f7; color:var(--blue); }
+  input, select, textarea { font:inherit; padding:9px; border:1px solid var(--line); border-radius:8px; width:100%; background:#fff; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-top:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  dialog { border:none; border-radius:14px; padding:18px; width:min(480px,94vw); box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
+  .toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .toolbar input { flex:1; min-width:180px; }
+  #login { max-width:360px; margin:60px auto; }
+  .err { color:var(--red); font-size:14px; margin-top:8px; }
+  .hidden { display:none !important; }
+  @media (max-width:520px){ .grid2{ grid-template-columns:1fr; } th:nth-child(3), td:nth-child(3){ display:none; } }
+</style>
+</head>
+<body>
+
+<header id="topbar" class="hidden">
+  <h1>RD Payment Tracker</h1>
+  <nav>
+    <button data-nav="dashboard" class="active">Dashboard</button>
+    <button data-nav="customers">Customers</button>
+    <button data-nav="export">Export</button>
+    <button id="logoutBtn">Logout</button>
+  </nav>
+</header>
+
+<main>
+  <div id="login" class="card hidden">
+    <h2>Admin login</h2>
+    <form id="loginForm">
+      <label>Email</label><input type="email" id="loginEmail" required autocomplete="username">
+      <label>Password</label><input type="password" id="loginPass" required autocomplete="current-password">
+      <div class="actions"><button class="primary" type="submit">Login</button></div>
+      <div id="loginErr" class="err"></div>
+    </form>
+  </div>
+  <div id="view"></div>
+</main>
+
+<!-- Customer add/edit -->
+<dialog id="custDlg">
+  <form id="custForm" method="dialog">
+    <h2 id="custDlgTitle">Add customer</h2>
+    <input type="hidden" id="c_id">
+    <label>Full name *</label><input id="c_name" required>
+    <div class="grid2">
+      <div><label>WhatsApp number *</label><input id="c_phone" required inputmode="tel" placeholder="98XXXXXXXX"></div>
+      <div><label>RD account number</label><input id="c_acc"></div>
+      <div><label>Monthly amount (₹) *</label><input id="c_amt" type="number" min="1" step="0.01" required></div>
+      <div><label>Due day of month *</label><input id="c_day" type="number" min="1" max="31" required placeholder="e.g. 5"></div>
+      <div><label>Start month (first instalment) *</label><input id="c_start" type="month" required></div>
+      <div><label>Total months *</label><input id="c_months" type="number" min="1" max="240" value="60" required></div>
+    </div>
+    <label>Notes</label><textarea id="c_notes" rows="2"></textarea>
+    <div id="custErr" class="err"></div>
+    <div class="actions">
+      <button type="button" data-close>Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Record payment -->
+<dialog id="payDlg">
+  <form id="payForm" method="dialog">
+    <h2>Record payment</h2>
+    <div id="payWho" class="muted"></div>
+    <input type="hidden" id="p_cid">
+    <label>Instalment month</label><select id="p_month"></select>
+    <div class="grid2">
+      <div><label>Amount (₹)</label><input id="p_amt" type="number" min="0" step="0.01" required></div>
+      <div><label>Paid on</label><input id="p_date" type="date" required></div>
+    </div>
+    <label>Note</label><input id="p_note" placeholder="optional">
+    <div id="payErr" class="err"></div>
+    <div class="actions">
+      <button type="button" data-close>Cancel</button>
+      <button type="submit" class="primary">Save payment</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/* ===================== SETTINGS - fill these in ===================== */
+const SUPABASE_URL = "https://oewgnemtrivsrcfnwdap.supabase.co";     // e.g. https://abcd1234.supabase.co
+const SUPABASE_KEY = "sb_publishable_hzh2dNpATTHrItrJ9Ax8ww_B_A66qMK"; // Publishable (or anon) key - safe to put here
+const DUE_SOON_DAYS = 3;                                // remind this many days before due date
+const AGENT_NAME = "";                                  // optional: your name, added to WhatsApp messages
+/* ==================================================================== */
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd = (s) => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d || 1); };
+const fmtDate = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const fmtMonth = (d) => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const rupee = (n) => "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const todayDate = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
+const DAY = 86400000;
+
+let sb = null;
+let customers = [];
+let payments = [];        // all payments
+let payByCust = new Map(); // customer_id -> Map(month -> payment)
+let currentView = "dashboard";
+let currentCustomerId = null;
+
+/* ---------- RD calculations ---------- */
+function instalments(c) {
+  const s = parseYmd(c.start_date);
+  const list = [];
+  for (let k = 0; k < c.total_months; k++) {
+    const first = new Date(s.getFullYear(), s.getMonth() + k, 1);
+    const dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const due = new Date(first.getFullYear(), first.getMonth(), Math.min(c.due_day, dim));
+    list.push({ no: k + 1, month: ymd(first), first, due });
+  }
+  return list;
+}
+
+function statusOf(c) {
+  const paid = payByCust.get(c.id) || new Map();
+  const inst = instalments(c);
+  const today = todayDate();
+  const unpaid = inst.filter(i => !paid.has(i.month));
+  const paidCount = inst.length - unpaid.length;
+  if (!unpaid.length) return { kind: "done", paidCount, total: inst.length, inst, paid };
+  const overdue = unpaid.filter(i => i.due < today);
+  const next = unpaid[0];
+  const daysLeft = Math.round((next.due - today) / DAY);
+  let kind = "ok";
+  if (overdue.length) kind = "over";
+  else if (daysLeft <= DUE_SOON_DAYS) kind = "due";
+  return { kind, next, overdue, daysLeft, paidCount, total: inst.length, inst, paid, unpaid };
+}
+
+function badge(st) {
+  if (st.kind === "done") return `<span class="badge b-done">Completed</span>`;
+  if (st.kind === "over") return `<span class="badge b-over">Overdue ${st.overdue.length} month${st.overdue.length > 1 ? "s" : ""}</span>`;
+  if (st.kind === "due") return `<span class="badge b-due">${st.daysLeft === 0 ? "Due today" : `Due in ${st.daysLeft} day${st.daysLeft > 1 ? "s" : ""}`}</span>`;
+  return `<span class="badge b-ok">Up to date</span>`;
+}
+
+/* ---------- WhatsApp ---------- */
+function waNumber(phone) {
+  let d = String(phone).replace(/\D/g, "");
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  if (d.length === 10) d = "91" + d;
+  return d;
+}
+function waMessage(c, st) {
+  const acc = c.account_no ? ` (A/c ${c.account_no})` : "";
+  const sign = AGENT_NAME ? `\n- ${AGENT_NAME}` : "";
+  if (st.kind === "over") {
+    const n = st.overdue.length;
+    const total = n * Number(c.monthly_amount);
+    return `Dear ${c.name}, your RD instalment${acc} of ${rupee(c.monthly_amount)} was due on ${fmtDate(st.overdue[0].due)}. ` +
+      (n > 1 ? `${n} instalments are pending, total ${rupee(total)}. ` : "") +
+      `Please pay at the earliest. Thank you.${sign}`;
+  }
+  return `Dear ${c.name}, your RD instalment${acc} of ${rupee(c.monthly_amount)} is due on ${fmtDate(st.next.due)}. Please pay on time. Thank you.${sign}`;
+}
+function waLink(c, st) {
+  return `https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(waMessage(c, st))}`;
+}
+
+/* ---------- Data ---------- */
+async function fetchAll(table, order) {
+  const out = []; const size = 1000;
+  for (let from = 0; ; from += size) {
+    const { data, error } = await sb.from(table).select("*").order(order).range(from, from + size - 1);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < size) break;
+  }
+  return out;
+}
+async function loadData() {
+  $("view").innerHTML = `<div class="card muted">Loading…</div>`;
+  try {
+    [customers, payments] = await Promise.all([fetchAll("customers", "name"), fetchAll("payments", "month")]);
+  } catch (e) {
+    $("view").innerHTML = `<div class="card err">Could not load data: ${esc(e.message)}</div>`;
+    return;
+  }
+  payByCust = new Map();
+  for (const p of payments) {
+    if (!payByCust.has(p.customer_id)) payByCust.set(p.customer_id, new Map());
+    payByCust.get(p.customer_id).set(p.month, p);
+  }
+  render();
+}
+
+/* ---------- Views ---------- */
+function setNav(v) {
+  currentView = v;
+  document.querySelectorAll("nav [data-nav]").forEach(b => b.classList.toggle("active", b.dataset.nav === v || (v === "customer" && b.dataset.nav === "customers")));
+  render();
+}
+function render() {
+  if (currentView === "dashboard") renderDashboard();
+  else if (currentView === "customers") renderCustomers();
+  else if (currentView === "customer") renderCustomer(currentCustomerId);
+  else if (currentView === "export") renderExport();
+  window.scrollTo(0, 0);
+}
+
+function custRow(c, st, opts = {}) {
+  const dueTxt = st.kind === "done" ? `All ${st.total} paid`
+    : st.kind === "over" ? `Due ${fmtDate(st.overdue[0].due)}`
+    : `Next due ${fmtDate(st.next.due)}`;
+  const showWa = st.kind === "over" || st.kind === "due" || opts.alwaysWa;
+  return `<div class="row">
+    <div class="info">
+      <div class="name" data-open="${c.id}">${esc(c.name)}</div>
+      <div class="muted">${c.account_no ? "A/c " + esc(c.account_no) + " · " : ""}${rupee(c.monthly_amount)}/month · ${dueTxt} · ${st.paidCount}/${st.total} paid</div>
+    </div>
+    ${badge(st)}
+    ${showWa && st.kind !== "done" ? `<a class="btn wa small" target="_blank" rel="noopener" href="${waLink(c, st)}">WhatsApp</a>` : ""}
+    ${st.kind !== "done" ? `<button class="small" data-pay="${c.id}">Mark paid</button>` : ""}
+  </div>`;
+}
+
+function renderDashboard() {
+  const today = todayDate();
+  const monthKey = ymd(today).slice(0, 7);
+  const sts = customers.map(c => ({ c, st: statusOf(c) }));
+  const over = sts.filter(x => x.st.kind === "over").sort((a, b) => a.st.overdue[0].due - b.st.overdue[0].due);
+  const due = sts.filter(x => x.st.kind === "due").sort((a, b) => a.st.next.due - b.st.next.due);
+  const collected = payments.filter(p => p.paid_on.startsWith(monthKey)).reduce((s, p) => s + Number(p.amount), 0);
+  const active = sts.filter(x => x.st.kind !== "done").length;
+  const pendingAmt = over.reduce((s, x) => s + x.st.overdue.length * Number(x.c.monthly_amount), 0);
+
+  $("view").innerHTML = `
+    <div class="stats">
+      <div class="stat"><div class="n">${active}</div><div class="l">Active RD customers</div></div>
+      <div class="stat"><div class="n">${rupee(collected)}</div><div class="l">Collected in ${MONTHS[today.getMonth()]}</div></div>
+      <div class="stat"><div class="n" style="color:var(--red)">${over.length}</div><div class="l">Overdue · ${rupee(pendingAmt)}</div></div>
+      <div class="stat"><div class="n" style="color:var(--amber)">${due.length}</div><div class="l">Due in next ${DUE_SOON_DAYS} days</div></div>
+    </div>
+    <div class="card"><h2>Overdue</h2>${over.length ? over.map(x => custRow(x.c, x.st)).join("") : `<div class="muted">No overdue payments.</div>`}</div>
+    <div class="card"><h2>Due soon – send reminders</h2>${due.length ? due.map(x => custRow(x.c, x.st)).join("") : `<div class="muted">Nothing due in the next ${DUE_SOON_DAYS} days.</div>`}</div>
+    ${customers.length ? "" : `<div class="card">No customers yet. <button class="primary" data-add>Add your first customer</button></div>`}
+  `;
+}
+
+function renderCustomers() {
+  $("view").innerHTML = `
+    <div class="toolbar">
+      <input id="search" placeholder="Search name, phone or account no…">
+      <button class="primary" data-add>+ Add customer</button>
+    </div>
+    <div class="card" id="custList"></div>`;
+  const draw = () => {
+    const q = $("search").value.trim().toLowerCase();
+    const list = customers.filter(c => !q || [c.name, c.phone, c.account_no].some(v => String(v || "").toLowerCase().includes(q)));
+    $("custList").innerHTML = list.length ? list.map(c => custRow(c, statusOf(c), { alwaysWa: true })).join("")
+      : `<div class="muted">${customers.length ? "No match." : "No customers yet."}</div>`;
+  };
+  $("search").addEventListener("input", draw);
+  draw();
+}
+
+function renderCustomer(id) {
+  const c = customers.find(x => x.id === id);
+  if (!c) { setNav("customers"); return; }
+  const st = statusOf(c);
+  const today = todayDate();
+  const totalPaid = [...st.paid.values()].reduce((s, p) => s + Number(p.amount), 0);
+  const rows = st.inst.map(i => {
+    const p = st.paid.get(i.month);
+    let status, action;
+    if (p) {
+      status = `<span class="badge b-ok">Paid</span> <span class="muted">${fmtDate(parseYmd(p.paid_on))} · ${rupee(p.amount)}${p.note ? " · " + esc(p.note) : ""}</span>`;
+      action = `<button class="small" data-undo="${p.id}">Undo</button>`;
+    } else {
+      const d = Math.round((i.due - today) / DAY);
+      status = i.due < today ? `<span class="badge b-over">Overdue</span>`
+        : d <= DUE_SOON_DAYS ? `<span class="badge b-due">Due soon</span>` : `<span class="muted">Upcoming</span>`;
+      action = i.due - today <= 31 * DAY ? `<button class="small" data-pay="${c.id}" data-month="${i.month}">Mark paid</button>` : "";
+    }
+    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td>${fmtDate(i.due)}</td><td>${status}</td><td>${action}</td></tr>`;
+  }).join("");
+
+  $("view").innerHTML = `
+    <div class="toolbar"><button data-nav-back>← Customers</button></div>
+    <div class="card">
+      <div class="row" style="border:none">
+        <div class="info">
+          <h2 style="margin:0">${esc(c.name)}</h2>
+          <div class="muted">📱 ${esc(c.phone)}${c.account_no ? " · A/c " + esc(c.account_no) : ""}</div>
+          <div class="muted">${rupee(c.monthly_amount)}/month · due on day ${c.due_day} · ${c.total_months} months from ${fmtMonth(parseYmd(c.start_date))}</div>
+          <div class="muted">Paid ${st.paidCount}/${st.total} · Total received ${rupee(totalPaid)}</div>
+          ${c.notes ? `<div class="muted">📝 ${esc(c.notes)}</div>` : ""}
+        </div>
+        ${badge(st)}
+      </div>
+      <div class="actions" style="justify-content:flex-start">
+        ${st.kind !== "done" ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLink(c, st)}">Send WhatsApp reminder</a>` : ""}
+        <button data-edit="${c.id}">Edit</button>
+        <button class="danger" data-del="${c.id}">Delete</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Instalments</h2>
+      <table><thead><tr><th>#</th><th>Month</th><th>Due date</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    </div>`;
+}
+
+function renderExport() {
+  $("view").innerHTML = `
+    <div class="card">
+      <h2>Export to Excel</h2>
+      <p class="muted">Downloads CSV files that open directly in Excel. Keep a copy every month as a backup.</p>
+      <div class="actions" style="justify-content:flex-start">
+        <button class="primary" id="expCust">Customers summary</button>
+        <button class="primary" id="expPay">All payments</button>
+      </div>
+    </div>`;
+  $("expCust").onclick = () => {
+    const rows = [["Name","Phone","RD Account","Monthly Amount","Due Day","Start Month","Total Months","Paid Months","Overdue Months","Total Received","Status","Next Due","Notes"]];
+    for (const c of customers) {
+      const st = statusOf(c);
+      const recv = [...st.paid.values()].reduce((s, p) => s + Number(p.amount), 0);
+      rows.push([c.name, c.phone, c.account_no || "", c.monthly_amount, c.due_day, c.start_date.slice(0, 7), c.total_months,
+        st.paidCount, st.overdue ? st.overdue.length : 0, recv,
+        {done:"Completed", over:"Overdue", due:"Due soon", ok:"Up to date"}[st.kind],
+        st.next ? ymd(st.next.due) : "", c.notes || ""]);
+    }
+    downloadCsv(rows, `rd-customers-${ymd(todayDate())}.csv`);
+  };
+  $("expPay").onclick = () => {
+    const byId = new Map(customers.map(c => [c.id, c]));
+    const rows = [["Name","RD Account","Instalment Month","Amount","Paid On","Note"]];
+    for (const p of payments) {
+      const c = byId.get(p.customer_id);
+      rows.push([c ? c.name : "", c ? c.account_no || "" : "", p.month.slice(0, 7), p.amount, p.paid_on, p.note || ""]);
+    }
+    downloadCsv(rows, `rd-payments-${ymd(todayDate())}.csv`);
+  };
+}
+
+function downloadCsv(rows, name) {
+  const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- Dialogs ---------- */
+function openCustomerDialog(c) {
+  $("custDlgTitle").textContent = c ? "Edit customer" : "Add customer";
+  $("c_id").value = c ? c.id : "";
+  $("c_name").value = c ? c.name : "";
+  $("c_phone").value = c ? c.phone : "";
+  $("c_acc").value = c ? c.account_no || "" : "";
+  $("c_amt").value = c ? c.monthly_amount : "";
+  $("c_day").value = c ? c.due_day : "";
+  $("c_start").value = c ? c.start_date.slice(0, 7) : ymd(todayDate()).slice(0, 7);
+  $("c_months").value = c ? c.total_months : 60;
+  $("c_notes").value = c ? c.notes || "" : "";
+  $("custErr").textContent = "";
+  $("custDlg").showModal();
+}
+
+$("custForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = $("c_id").value;
+  const rec = {
+    name: $("c_name").value.trim(),
+    phone: $("c_phone").value.trim(),
+    account_no: $("c_acc").value.trim() || null,
+    monthly_amount: Number($("c_amt").value),
+    due_day: Number($("c_day").value),
+    start_date: $("c_start").value + "-01",
+    total_months: Number($("c_months").value),
+    notes: $("c_notes").value.trim() || null,
+  };
+  if (waNumber(rec.phone).length < 11) { $("custErr").textContent = "Enter a valid 10-digit mobile number."; return; }
+  const q = id ? sb.from("customers").update(rec).eq("id", id) : sb.from("customers").insert(rec);
+  const { error } = await q;
+  if (error) { $("custErr").textContent = error.message; return; }
+  $("custDlg").close();
+  await loadData();
+});
+
+function openPayDialog(cid, month) {
+  const c = customers.find(x => x.id === cid);
+  const st = statusOf(c);
+  if (st.kind === "done") return;
+  const today = todayDate();
+  const choices = st.unpaid.filter(i => i.due - today <= 31 * DAY);
+  $("payWho").textContent = `${c.name}${c.account_no ? " · A/c " + c.account_no : ""}`;
+  $("p_cid").value = cid;
+  $("p_month").innerHTML = choices.map(i => `<option value="${i.month}">${fmtMonth(i.first)} (due ${fmtDate(i.due)})</option>`).join("");
+  $("p_month").value = month && choices.some(i => i.month === month) ? month : choices[0]?.month;
+  $("p_amt").value = c.monthly_amount;
+  $("p_date").value = ymd(today);
+  $("p_note").value = "";
+  $("payErr").textContent = "";
+  $("payDlg").showModal();
+}
+
+$("payForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const rec = {
+    customer_id: $("p_cid").value,
+    month: $("p_month").value,
+    amount: Number($("p_amt").value),
+    paid_on: $("p_date").value,
+    note: $("p_note").value.trim() || null,
+  };
+  if (!rec.month) { $("payErr").textContent = "No instalment selected."; return; }
+  const { error } = await sb.from("payments").insert(rec);
+  if (error) { $("payErr").textContent = error.message; return; }
+  $("payDlg").close();
+  await loadData();
+});
+
+document.querySelectorAll("dialog [data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+
+/* ---------- Click handling ---------- */
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-nav],[data-open],[data-pay],[data-add],[data-edit],[data-del],[data-undo],[data-nav-back]");
+  if (!t) return;
+  if (t.dataset.nav) setNav(t.dataset.nav);
+  else if ("navBack" in t.dataset) setNav("customers");
+  else if (t.dataset.open) { currentCustomerId = t.dataset.open; setNav("customer"); }
+  else if (t.dataset.pay) openPayDialog(t.dataset.pay, t.dataset.month);
+  else if ("add" in t.dataset) openCustomerDialog(null);
+  else if (t.dataset.edit) openCustomerDialog(customers.find(c => c.id === t.dataset.edit));
+  else if (t.dataset.del) {
+    const c = customers.find(x => x.id === t.dataset.del);
+    if (!confirm(`Delete ${c.name} and ALL their payment records? This cannot be undone.`)) return;
+    const { error } = await sb.from("customers").delete().eq("id", c.id);
+    if (error) return alert(error.message);
+    currentView = "customers"; await loadData();
+  }
+  else if (t.dataset.undo) {
+    if (!confirm("Remove this payment entry?")) return;
+    const { error } = await sb.from("payments").delete().eq("id", t.dataset.undo);
+    if (error) return alert(error.message);
+    await loadData();
+  }
+});
+
+/* ---------- Auth ---------- */
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPass").value });
+  if (error) $("loginErr").textContent = error.message;
+});
+$("logoutBtn").addEventListener("click", () => sb.auth.signOut());
+
+function showApp(loggedIn) {
+  $("login").classList.toggle("hidden", loggedIn);
+  $("topbar").classList.toggle("hidden", !loggedIn);
+  $("view").classList.toggle("hidden", !loggedIn);
+  if (loggedIn) { currentView = "dashboard"; setNav("dashboard"); loadData(); }
+  else { customers = []; payments = []; $("view").innerHTML = ""; }
+}
+
+(function start() {
+  if (SUPABASE_URL.startsWith("PASTE") || SUPABASE_KEY.startsWith("PASTE")) {
+    $("view").innerHTML = `<div class="card err">Setup needed: open index.html and paste your Supabase Project URL and Publishable key at the top of the script (see SETUP-GUIDE).</div>`;
+    return;
+  }
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let shown = null;
+  sb.auth.onAuthStateChange((_evt, session) => {
+    const li = !!session;
+    if (li !== shown) { shown = li; setTimeout(() => showApp(li), 0); } // setTimeout avoids Supabase auth-callback deadlock
+  });
+})();
+</script>
+</body>
+</html>

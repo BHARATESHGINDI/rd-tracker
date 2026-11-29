@@ -167,6 +167,23 @@
   </form>
 </dialog>
 
+<!-- Advance -->
+<dialog id="advDlg">
+  <form id="advForm">
+    <h2 id="advTitle">Give advance</h2>
+    <div id="advWho" class="muted"></div>
+    <input type="hidden" id="a_rid">
+    <div id="advInfo" class="muted" style="margin-top:6px"></div>
+    <div class="grid2">
+      <div><label>Advance amount (₹) *</label><input id="a_amt" type="number" min="1" step="0.01" required></div>
+      <div><label>Date given *</label><input id="a_date" type="date" required></div>
+    </div>
+    <label>Note</label><input id="a_note" placeholder="optional, e.g. cash / UPI">
+    <div id="advErr" class="err"></div>
+    <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save advance</button></div>
+  </form>
+</dialog>
+
 <!-- Customer login -->
 <dialog id="loginDlg">
   <form id="loginSetForm">
@@ -267,6 +284,8 @@ function badge(st) {
   return `<span class="badge b-ok">Up to date</span>`;
 }
 function dueOf(r, month) { if (!r) return null; const f = parseYmd(month); const dim = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(); return new Date(f.getFullYear(), f.getMonth(), Math.min(r.due_day, dim)); }
+const advTxt = (r) => r.advance_amount ? `${rupee(r.advance_amount)} on ${fmtDate(parseYmd(r.advance_on))}` : "";
+const advTag = (r) => r.advance_amount ? ` <span class="badge" style="background:#efe7fb;color:#6c3fb5">Advance ${rupee(r.advance_amount)}</span>` : "";
 const rdName = (r) => `RD ${r.rd_no}${r.account_no ? " (A/c " + r.account_no + ")" : ""}`;
 const maturity = (r) => { const s = parseYmd(r.start_date); return new Date(s.getFullYear(), s.getMonth() + r.total_months - 1, 1); };
 
@@ -376,8 +395,10 @@ function renderCustomerHome() {
           ${st.late.length ? `<div>Late payments</div><div style="color:#b9770e">${st.late.length} month(s): ${st.late.map(i => fmtMonth(i.first)).join(", ")}</div>` : ""}
           ${st.kind === "over" && !r.closed_on ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(st.overdue.length * r.monthly_amount)}</div>` : ""}
           ${st.next && !r.closed_on ? `<div>Next due</div><div>${fmtDate(st.next.due)}</div>` : ""}
+          ${r.advance_amount ? `<div>Advance taken</div><div>${advTxt(r)} (deducted at closing)</div>` : ""}
           ${r.closed_on ? `<div>Closed on</div><div>${fmtDate(parseYmd(r.closed_on))}</div>
             <div>Principal</div><div>${rupee(r.principal)}</div><div>Bonus</div><div>${rupee(r.bonus)}</div>
+            ${r.advance_amount ? `<div>Less advance</div><div>− ${rupee(r.advance_amount)}</div>` : ""}
             <div>Total received</div><div><b>${rupee(r.payout)}</b></div>` : ""}
         </div>
         <div class="actions left"><button class="small" data-toggle="t_${r.id}">Show all months</button></div>
@@ -389,10 +410,10 @@ function renderCustomerHome() {
 function rdLine(r, st, withPay = true) {
   const txt = st.kind === "over" ? `${st.overdue.length} pending since ${fmtDate(st.overdue[0].due)} · ${rupee(st.overdue.length * r.monthly_amount)}`
     : st.kind === "closed" ? `Closed ${fmtDate(parseYmd(r.closed_on))} · paid out ${rupee(r.payout)}`
-    : st.kind === "done" ? `All paid · payout ${rupee(st.paidAmt + Number(r.monthly_amount))}` : `${rupee(r.monthly_amount)} due ${fmtDate(st.next.due)}`;
+    : st.kind === "done" ? `All paid · payout ${rupee(st.paidAmt + Number(r.monthly_amount) - Number(r.advance_amount || 0))}` : `${rupee(r.monthly_amount)} due ${fmtDate(st.next.due)}`;
   const btn = st.kind === "done" ? `<button class="small primary" data-close-rd="${r.id}">Close RD</button>`
     : (st.kind === "over" || st.kind === "due" || st.kind === "ok") ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : "";
-  return `<div class="rdline"><b>RD ${r.rd_no}</b> ${badge(st)}${lateBadge(st)} <span class="muted">${txt}</span> ${withPay ? btn : ""}</div>`;
+  return `<div class="rdline"><b>RD ${r.rd_no}</b> ${badge(st)}${lateBadge(st)}${advTag(r)} <span class="muted">${txt}</span> ${withPay ? btn : ""}</div>`;
 }
 function renderDashboard() {
   const today = todayDate(), monthKey = ymd(today).slice(0, 7);
@@ -435,7 +456,11 @@ function renderMonthReport() {
   const recv = pays.reduce((s, pm) => s + Number(pm.amount), 0);
   const lateN = pays.filter(pm => { const r = rById.get(pm.rd_id); return r && parseYmd(pm.paid_on) > dueOf(r, pm.month); }).length;
   const closed = rds.filter(r => r.closed_on && inM(r.closed_on)).sort((a, b) => b.closed_on.localeCompare(a.closed_on));
-  const sum = (k) => closed.reduce((s, r) => s + Number(r[k]), 0);
+  const sum = (k) => closed.reduce((s, r) => s + Number(r[k] || 0), 0);
+  const advs = rds.filter(r => r.advance_amount && inM(r.advance_on)).sort((a, b) => b.advance_on.localeCompare(a.advance_on));
+  const advGiven = advs.reduce((s, r) => s + Number(r.advance_amount), 0);
+  const advOut = rds.filter(r => r.advance_amount && !r.closed_on);
+  const advOutAmt = advOut.reduce((s, r) => s + Number(r.advance_amount), 0);
   const label = reportMonth === "all" ? "All time" : fmtMonth(parseYmd(reportMonth + "-01"));
   el.innerHTML = `
     <div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">Report for ${label}</h2>
@@ -446,14 +471,19 @@ function renderMonthReport() {
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("payout"))}</div><div class="l">Paid out · ${closed.length} RD${closed.length !== 1 ? "s" : ""} closed</div></div>
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("principal"))}</div><div class="l">Principal returned</div></div>
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("bonus"))}</div><div class="l">Bonus given</div></div>
+      <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n" style="color:#6c3fb5">${rupee(advGiven)}</div><div class="l">Advance given · ${advs.length}</div></div>
+      <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n" style="color:#6c3fb5">${rupee(advOutAmt)}</div><div class="l">Advance outstanding now · ${advOut.length} RD${advOut.length !== 1 ? "s" : ""}</div></div>
     </div>
-    <div class="actions left"><button class="small" data-toggle="repPays">Show payments (${pays.length})</button><button class="small" data-toggle="repClosed">Show closed RDs (${closed.length})</button></div>
+    <div class="actions left"><button class="small" data-toggle="repPays">Show payments (${pays.length})</button><button class="small" data-toggle="repClosed">Show closed RDs (${closed.length})</button><button class="small" data-toggle="repAdv">Show advances (${advs.length})</button></div>
+    <div id="repAdv" class="hidden" style="margin-top:8px">${advs.length ? `<table><thead><tr><th>Date</th><th>Customer</th><th>Advance</th><th class="hide-sm">Status</th></tr></thead><tbody>${advs.map(r => {
+      const p = pById.get(r.person_id);
+      return `<tr><td>${fmtDate(parseYmd(r.advance_on))}</td><td><span class="link" data-rd="${r.id}">${esc(p?.name || "")} – RD ${r.rd_no}</span></td><td>${rupee(r.advance_amount)}</td><td class="hide-sm">${r.closed_on ? "Deducted at closing" : "Outstanding"}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No advances given in ${label}.</div>`}</div>
     <div id="repPays" class="hidden" style="margin-top:8px">${pays.length ? `<table><thead><tr><th>Paid on</th><th>Customer</th><th class="hide-sm">For month</th><th>Amount</th></tr></thead><tbody>${pays.map(pm => {
       const r = rById.get(pm.rd_id), p = r && pById.get(r.person_id), late = r && parseYmd(pm.paid_on) > dueOf(r, pm.month);
       return `<tr><td>${fmtDate(parseYmd(pm.paid_on))}</td><td><span class="link" data-rd="${r?.id}">${esc(p?.name || "")} – RD ${r?.rd_no}</span>${late ? ` <span class="badge" style="background:#fff0e0;color:#b9770e">Late</span>` : ""}</td><td class="hide-sm">${fmtMonth(parseYmd(pm.month))}</td><td>${rupee(pm.amount)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No payments in ${label}.</div>`}</div>
-    <div id="repClosed" class="hidden" style="margin-top:8px">${closed.length ? `<table><thead><tr><th>Closed on</th><th>Customer</th><th class="hide-sm">Principal</th><th class="hide-sm">Bonus</th><th>Payout</th></tr></thead><tbody>${closed.map(r => {
+    <div id="repClosed" class="hidden" style="margin-top:8px">${closed.length ? `<table><thead><tr><th>Closed on</th><th>Customer</th><th class="hide-sm">Principal</th><th class="hide-sm">Bonus</th><th class="hide-sm">Advance</th><th>Payout</th></tr></thead><tbody>${closed.map(r => {
       const p = pById.get(r.person_id);
-      return `<tr><td>${fmtDate(parseYmd(r.closed_on))}</td><td><span class="link" data-rd="${r.id}">${esc(p?.name || "")} – RD ${r.rd_no}</span></td><td class="hide-sm">${rupee(r.principal)}</td><td class="hide-sm">${rupee(r.bonus)}</td><td>${rupee(r.payout)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No RDs closed in ${label}.</div>`}</div>`;
+      return `<tr><td>${fmtDate(parseYmd(r.closed_on))}</td><td><span class="link" data-rd="${r.id}">${esc(p?.name || "")} – RD ${r.rd_no}</span></td><td class="hide-sm">${rupee(r.principal)}</td><td class="hide-sm">${rupee(r.bonus)}</td><td class="hide-sm">${r.advance_amount ? "− " + rupee(r.advance_amount) : "–"}</td><td>${rupee(r.payout)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No RDs closed in ${label}.</div>`}</div>`;
   $("repMonth").onchange = (e) => { reportMonth = e.target.value; renderMonthReport(); };
 }
 
@@ -534,7 +564,7 @@ function renderPerson(id) {
       ${prds.map(r => { const st = statusOf(r); return `
         <div class="rdcard"><div class="row" style="border:none;padding:0">
           <div class="info"><div class="link" data-rd="${r.id}">${esc(rdName(r))}</div>
-            <div class="muted">${rupee(r.monthly_amount)}/month · day ${r.due_day} · ${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} · paid ${st.paidCount}/${st.total} (${rupee(st.paidAmt)})</div></div>
+            ${advTag(r)}<div class="muted">${rupee(r.monthly_amount)}/month · day ${r.due_day} · ${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} · paid ${st.paidCount}/${st.total} (${rupee(st.paidAmt)})</div></div>
           ${badge(st)}${lateBadge(st)}
           ${st.kind === "done" ? `<button class="small primary" data-close-rd="${r.id}">Close RD</button>`
             : st.kind !== "closed" ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}
@@ -561,6 +591,7 @@ function renderRd(id) {
         <div>Closed on</div><div>${fmtDate(parseYmd(r.closed_on))}</div>
         <div>Principal</div><div>${rupee(r.principal)}</div>
         <div>Bonus</div><div>${rupee(r.bonus)}</div>
+        ${r.advance_amount ? `<div>Less advance</div><div>− ${rupee(r.advance_amount)}</div>` : ""}
         <div>Total paid out</div><div><b>${rupee(r.payout)}</b></div>
         ${r.close_note ? `<div>Note</div><div>${esc(r.close_note)}</div>` : ""}</div>` : ""}
       <div class="actions left">
@@ -570,6 +601,16 @@ function renderRd(id) {
           : `<button class="primary" data-close-rd="${r.id}">Close RD</button><button data-edit-rd="${r.id}">Edit RD</button>`}
         <button class="danger" data-del-rd="${r.id}">Delete RD</button>
       </div>
+    </div>
+    <div class="card"><h2>Advance</h2>
+      ${r.advance_amount
+        ? `<div class="kv" style="margin-top:0"><div>Advance given</div><div><b>${rupee(r.advance_amount)}</b></div><div>Date</div><div>${fmtDate(parseYmd(r.advance_on))}</div>
+           ${r.advance_note ? `<div>Note</div><div>${esc(r.advance_note)}</div>` : ""}</div>
+           <div class="muted" style="margin-top:6px">${r.closed_on ? "Deducted from the closing payout." : "Will be deducted from the payout when this RD is closed."}</div>
+           ${r.closed_on ? "" : `<div class="actions left"><button data-adv="${r.id}">Edit advance</button><button data-adv-del="${r.id}">Remove advance</button></div>`}`
+        : r.closed_on ? `<div class="muted">No advance was given.</div>`
+        : `<div class="muted">No advance given. You can give one advance on this RD; it is deducted at closing.</div>
+           <div class="actions left"><button class="primary" data-adv="${r.id}">Give advance</button></div>`}
     </div>
     <div class="card"><h2>Instalments</h2>${instalmentTable(r, st, true)}</div>`;
 }
@@ -581,12 +622,12 @@ function renderExport() {
     <div class="actions left"><button class="primary" id="expRd">All RDs summary</button><button class="primary" id="expPay">All payments</button></div></div>`;
   const pById = new Map(persons.map(p => [p.id, p]));
   $("expRd").onclick = () => {
-    const rows = [["Name","Mobile","RD","RD Account","Monthly Amount","Due Day","Start Month","Total Months","Paid Months","Late Payments","Pending Months","Total Received","Status","Next Due","Closed On","Principal","Bonus","Payout","Login"]];
+    const rows = [["Name","Mobile","RD","RD Account","Monthly Amount","Due Day","Start Month","Total Months","Paid Months","Late Payments","Pending Months","Total Received","Status","Next Due","Advance","Advance Date","Closed On","Principal","Bonus","Payout","Login"]];
     for (const r of rds) {
       const p = pById.get(r.person_id), st = statusOf(r);
       rows.push([p.name, p.phone, "RD " + r.rd_no, r.account_no || "", r.monthly_amount, r.due_day, r.start_date.slice(0, 7), r.total_months,
         st.paidCount, st.late.length, st.overdue.length, st.paidAmt, {done:"Ready to close",closed:"Closed",over:"Overdue",due:"Due this month",ok:"Up to date"}[st.kind],
-        st.next && !r.closed_on ? ymd(st.next.due) : "", r.closed_on || "", r.principal ?? "", r.bonus ?? "", r.payout ?? "", p.user_id ? "Yes" : "No"]);
+        st.next && !r.closed_on ? ymd(st.next.due) : "", r.advance_amount ?? "", r.advance_on || "", r.closed_on || "", r.principal ?? "", r.bonus ?? "", r.payout ?? "", p.user_id ? "Yes" : "No"]);
     }
     downloadCsv(rows, `rd-summary-${ymd(todayDate())}.csv`);
   };
@@ -698,7 +739,7 @@ function receiptText(p, r, pm) {
     `\nPaid so far: ${st.paidCount} of ${st.total} months (${rupee(st.paidAmt)})\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
 }
 function closeText(p, r) {
-  return `Dear ${p.name}, your ${rdName(r)} is closed on ${fmtDate(parseYmd(r.closed_on))}.\nPrincipal: ${rupee(r.principal)}\nBonus: ${rupee(r.bonus)}\nTotal amount: ${rupee(r.payout)}\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
+  return `Dear ${p.name}, your ${rdName(r)} is closed on ${fmtDate(parseYmd(r.closed_on))}.\nPrincipal: ${rupee(r.principal)}\nBonus: ${rupee(r.bonus)}` + (r.advance_amount ? `\nLess advance taken: ${rupee(r.advance_amount)}` : "") + `\nTotal amount: ${rupee(r.payout)}\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
 }
 function openCloseDlg(rid) {
   const r = rds.find(x => x.id === rid), p = persons.find(x => x.id === r.person_id), st = statusOf(r);
@@ -707,21 +748,43 @@ function openCloseDlg(rid) {
   $("c_rid").value = rid;
   $("closeWho").textContent = `${p.name} · ${rdName(r)}`;
   $("closeWarn").textContent = full ? "" : `Closing early: ${st.unpaid.length} of ${st.total} months not paid, so no bonus by default.`;
-  $("closeKv").innerHTML = `<div>Months paid</div><div>${st.paidCount} of ${st.total}</div><div>Principal (total paid)</div><div><b>${rupee(st.paidAmt)}</b></div>`;
+  $("closeKv").innerHTML = `<div>Months paid</div><div>${st.paidCount} of ${st.total}</div><div>Principal (total paid)</div><div><b>${rupee(st.paidAmt)}</b></div>` +
+    (r.advance_amount ? `<div>Less advance</div><div style="color:#6c3fb5">− ${rupee(r.advance_amount)} (${fmtDate(parseYmd(r.advance_on))})</div>` : "");
+  $("closeKv").dataset.advance = r.advance_amount || 0;
   $("closeKv").dataset.principal = st.paidAmt;
   $("c_bonus").value = full ? Number(r.monthly_amount) : 0;
   $("c_date").value = ymd(todayDate()); $("c_note").value = ""; $("closeErr").textContent = "";
   updCloseTotal(); $("closeDlg").showModal();
 }
-function updCloseTotal() { $("c_total").textContent = rupee(Number($("closeKv").dataset.principal) + Number($("c_bonus").value || 0)); }
+function updCloseTotal() {
+  const t = Number($("closeKv").dataset.principal) + Number($("c_bonus").value || 0) - Number($("closeKv").dataset.advance || 0);
+  $("c_total").textContent = rupee(t) + (t < 0 ? " (customer owes this)" : "");
+}
 $("c_bonus").addEventListener("input", updCloseTotal);
 $("closeForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const principal = Number($("closeKv").dataset.principal), bonus = Number($("c_bonus").value || 0);
-  const rec = { closed_on: $("c_date").value, principal, bonus, payout: Math.round((principal + bonus) * 100) / 100, close_note: $("c_note").value.trim() || null };
+  const rec = { closed_on: $("c_date").value, principal, bonus, payout: Math.round((principal + bonus - Number($("closeKv").dataset.advance || 0)) * 100) / 100, close_note: $("c_note").value.trim() || null };
   const { error } = await sb.from("rds").update(rec).eq("id", $("c_rid").value);
   if (error) { $("closeErr").textContent = error.message; return; }
   $("closeDlg").close(); curRd = $("c_rid").value; view = "rd"; await loadData();
+});
+
+function openAdvDlg(rid) {
+  const r = rds.find(x => x.id === rid), p = persons.find(x => x.id === r.person_id), st = statusOf(r);
+  if (r.closed_on) return;
+  $("advTitle").textContent = r.advance_amount ? "Edit advance" : "Give advance";
+  $("advWho").textContent = `${p.name} · ${rdName(r)}`;
+  $("advInfo").textContent = `Paid so far ${rupee(st.paidAmt)} (${st.paidCount}/${st.total} months). Expected at maturity: ${rupee(r.monthly_amount * r.total_months)} + bonus ${rupee(r.monthly_amount)}.`;
+  $("a_rid").value = rid; $("a_amt").value = r.advance_amount || ""; $("a_date").value = r.advance_on || ymd(todayDate()); $("a_note").value = r.advance_note || "";
+  $("advErr").textContent = ""; $("advDlg").showModal();
+}
+$("advForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const rec = { advance_amount: Number($("a_amt").value), advance_on: $("a_date").value, advance_note: $("a_note").value.trim() || null };
+  const { error } = await sb.from("rds").update(rec).eq("id", $("a_rid").value);
+  if (error) { $("advErr").textContent = error.message; return; }
+  $("advDlg").close(); await loadData();
 });
 
 async function callLoginFn(body) {
@@ -762,10 +825,17 @@ document.querySelectorAll("dialog [data-close]").forEach(b => b.addEventListener
 
 /* ---------- Clicks ---------- */
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-close-rd],[data-reopen-rd],[data-nav],[data-person],[data-rd],[data-pay],[data-add-person],[data-edit-person],[data-del-person],[data-add-rd],[data-edit-rd],[data-del-rd],[data-undo],[data-login],[data-login-remove],[data-toggle]");
+  const t = e.target.closest("[data-adv],[data-adv-del],[data-close-rd],[data-reopen-rd],[data-nav],[data-person],[data-rd],[data-pay],[data-add-person],[data-edit-person],[data-del-person],[data-add-rd],[data-edit-rd],[data-del-rd],[data-undo],[data-login],[data-login-remove],[data-toggle]");
   if (!t) return;
   const d = t.dataset;
-  if (d.closeRd) openCloseDlg(d.closeRd);
+  if (d.adv) openAdvDlg(d.adv);
+  else if (d.advDel) {
+    if (!confirm("Remove the advance from this RD?")) return;
+    const { error } = await sb.from("rds").update({ advance_amount: null, advance_on: null, advance_note: null }).eq("id", d.advDel);
+    if (error) return alert(error.message);
+    await loadData();
+  }
+  else if (d.closeRd) openCloseDlg(d.closeRd);
   else if (d.reopenRd) {
     if (!confirm("Undo closing? The RD will become active again and the payout record will be removed.")) return;
     const { error } = await sb.from("rds").update({ closed_on: null, principal: null, bonus: null, payout: null, close_note: null }).eq("id", d.reopenRd);

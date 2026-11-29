@@ -820,11 +820,7 @@ function openPayDlg(rid, month, kind = "rd") {
   $("p_month").value = month && choices.some(i => i.month === month) ? month : choices[0].month;
   $("p_typeBox").classList.toggle("hidden", !(kind === "loan" && !isIO(r)));
   if (kind === "loan") {
-    const c = loanCalc(r), b = loanBalance(r, st);
-    if (isIO(r)) $("p_type").innerHTML = `<option value="interest">Interest ${rupee(b.monthlyInterest)}</option>`;
-    else $("p_type").innerHTML = `<option value="emi" data-amt="${c.emi}">Full EMI ${rupee(c.emi)}</option><option value="interest" data-amt="${c.interest}">Interest only ${rupee(c.interest)}</option>`;
-    $("p_type").value = isIO(r) ? "interest" : "emi";
-    $("p_amt").value = isIO(r) ? b.monthlyInterest : c.emi;
+    fillLoanPayTypes(r, isIO(r) ? "interest" : "emi");
   } else $("p_amt").value = r.monthly_amount;
   $("p_date").value = ymd(today); $("p_note").value = "";
   updLate();
@@ -837,7 +833,14 @@ function updLate() {
   $("p_late").textContent = d > 0 ? `Late payment: ${d} day${d > 1 ? "s" : ""} after the due date (${fmtDate(due)}).` : "";
 }
 $("p_month").addEventListener("change", updLate);
-$("p_type").addEventListener("change", () => { const o = $("p_type").selectedOptions[0]; if (o?.dataset.amt) $("p_amt").value = o.dataset.amt; }); $("p_date").addEventListener("change", updLate);
+$("p_type").addEventListener("change", () => { const o = $("p_type").selectedOptions[0]; if (o?.dataset.amt) $("p_amt").value = o.dataset.amt; });
+function fillLoanPayTypes(l, sel) {
+  const ex = loanBalance(l).expect.get($("p_month").value) || { amount: 0, interest: 0 };
+  $("p_type").innerHTML = isIO(l) ? `<option value="interest" data-amt="${ex.interest}">Interest ${rupee(ex.interest)}</option>`
+    : `<option value="emi" data-amt="${ex.amount}">Full EMI ${rupee(ex.amount)}</option><option value="interest" data-amt="${ex.interest}">Interest only ${rupee(ex.interest)}</option>`;
+  $("p_type").value = sel; $("p_amt").value = $("p_type").selectedOptions[0].dataset.amt;
+}
+$("p_month").addEventListener("change", () => { if (payKind === "loan") fillLoanPayTypes(payObj(), $("p_type").value || "emi"); }); $("p_date").addEventListener("change", updLate);
 $("payForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const isLoan = payKind === "loan";
@@ -1009,14 +1012,17 @@ document.addEventListener("click", async (e) => {
 const r2 = (n) => Math.round(n * 100) / 100;
 const ord = (n) => n + ([, "st", "nd", "rd"][(n % 100 >> 3 ^ 1) && n % 10] || "th");
 const isIO = (l) => l.loan_type === "interest_only";
+// Interest every month = rate % of the principal still outstanding.
+// EMI loans: fixed principal part (principal / months) + interest on outstanding -> EMI reduces each month.
 function loanCalc(l) {
-  const io = isIO(l);
-  const principalPart = io ? 0 : r2(l.principal / l.months);
-  const interest = r2(l.principal * l.rate_pct / 100);
-  const emi = r2(principalPart + interest);
-  return { principalPart, interest, emi, totalInterest: r2(interest * l.months),
-           totalPayable: io ? r2(interest * l.months + Number(l.principal)) : r2(emi * l.months),
-           disbursed: r2(l.principal - (l.processing_fee || 0)) };
+  const io = isIO(l), P = Number(l.principal), rate = Number(l.rate_pct) / 100, n = Number(l.months);
+  const principalPart = io ? 0 : r2(P / n);
+  const interest = r2(P * rate);                       // first month's interest
+  const emi = r2(principalPart + interest);            // first month's EMI
+  let totalInterest = 0, lastEmi = emi;
+  for (let k = 0; k < n; k++) { const O = io ? P : Math.max(0, P - principalPart * k); const it = r2(O * rate); totalInterest += it; lastEmi = r2((io ? 0 : Math.min(principalPart, O)) + it); }
+  totalInterest = r2(totalInterest);
+  return { principalPart, interest, emi, lastEmi, totalInterest, totalPayable: r2(P + totalInterest), disbursed: r2(P - (l.processing_fee || 0)) };
 }
 const prinPaid = (l) => (prinByLoan.get(l.id) || []).reduce((s, x) => s + Number(x.amount), 0);
 const loanAdapter = (l) => ({ id: l.id, start_date: l.start_date, total_months: l.months, due_day: l.due_day, closed_on: l.closed_on });
@@ -1041,20 +1047,31 @@ function loanBalance(l, st) {
   if (isIO(l)) pendingPrincipal = st.unpaid.length === 0 ? principalOut : 0;
   else pendingPrincipal = Math.max(0, r2(c.principalPart * intOnlyCount - repaid));
   if (l.closed_on) pendingPrincipal = 0;
-  const monthlyInterest = isIO(l) ? r2(principalOut * l.rate_pct / 100) : c.interest;
-  const dueLeft = l.closed_on ? 0 : r2(principalOut + monthlyInterest * st.unpaid.length);
-  return { principalOut, pendingPrincipal, repaid, monthlyInterest, dueLeft };
+  // expected amount for each unpaid month (interest on projected outstanding principal)
+  const rate = Number(l.rate_pct) / 100, expect = new Map();
+  let interestLeft = 0;
+  if (!l.closed_on) st.unpaid.forEach((i, k) => {
+    const O = isIO(l) ? principalOut : Math.max(0, r2(principalOut - c.principalPart * k));
+    const interest = r2(O * rate), principal = isIO(l) ? 0 : Math.min(c.principalPart, O);
+    expect.set(i.month, { outstanding: O, interest, principal, amount: r2(principal + interest) });
+    interestLeft += interest;
+  });
+  const next = st.unpaid[0] && expect.get(st.unpaid[0].month);
+  const monthlyInterest = next ? next.interest : r2(principalOut * rate);
+  const nextAmt = next ? next.amount : 0;
+  const overdueAmt = (st.overdue || []).reduce((s2, i) => s2 + (expect.get(i.month)?.amount || 0), 0);
+  const dueLeft = l.closed_on ? 0 : r2(principalOut + interestLeft);
+  return { principalOut, pendingPrincipal, repaid, monthlyInterest, nextAmt, overdueAmt: r2(overdueAmt), expect, dueLeft };
 }
 function loanDueItems(p) {
   return (loansByPerson.get(p.id) || []).map(l => ({ l, st: loanSt(l) })).filter(x => ["over", "due", "princ"].includes(x.st.kind));
 }
 function loanReminderText(p, items) {
-  const lines = items.map(({ l, st }) => { const c = loanCalc(l), b = loanBalance(l, st), w = isIO(l) ? "Interest" : "EMI";
-    const amt = isIO(l) ? b.monthlyInterest : c.emi;
+  const lines = items.map(({ l, st }) => { const b = loanBalance(l, st), w = isIO(l) ? "Interest" : "EMI";
     if (st.kind === "princ") return `• ${loanName(l)}: principal ${rupee(b.principalOut)} to be returned`;
     return (st.kind === "over"
-      ? `• ${loanName(l)}: ${w} ${rupee(amt)}, ${st.overdue.length} pending since ${fmtDate(st.overdue[0].due)} (total ${rupee(st.overdue.length * amt)})`
-      : `• ${loanName(l)}: ${w} ${rupee(amt)} due on ${fmtDate(st.next.due)}`) +
+      ? `• ${loanName(l)}: ${st.overdue.length} ${w} pending since ${fmtDate(st.overdue[0].due)}, total ${rupee(b.overdueAmt)}`
+      : `• ${loanName(l)}: ${w} ${rupee(b.nextAmt)} due on ${fmtDate(st.next.due)}`) +
       (b.pendingPrincipal > 0 ? `, plus pending principal ${rupee(b.pendingPrincipal)}` : ""); });
   return `Dear ${p.name}, reminder for your loan EMI${items.length > 1 ? "s" : ""}:\n${lines.join("\n")}\nPlease pay on time. Thank you.` +
     (AGENT_NAME ? `\n- ${AGENT_NAME}` : "") + `\nView your account: ${APP_URL}`;
@@ -1072,8 +1089,9 @@ function loanGivenText(p, l) {
   return `Dear ${p.name}, your ${loanName(l)} details:\nLoan amount: ${rupee(l.principal)}` +
     (Number(l.processing_fee) ? `\nProcessing fee: ${rupee(l.processing_fee)} (amount given ${rupee(c.disbursed)})` : "") +
     `\nInterest: ${l.rate_pct}% per month` +
-    (isIO(l) ? `\nMonthly interest: ${rupee(c.interest)} × ${l.months} months, due on ${ord(l.due_day)} of every month\nPrincipal ${rupee(l.principal)} to be returned by ${fmtMonth(loanEnd(l))}`
-             : `\nEMI: ${rupee(c.emi)} × ${l.months} months, due on ${ord(l.due_day)} of every month\nFirst EMI: ${fmtMonth(parseYmd(l.start_date))}, last EMI: ${fmtMonth(loanEnd(l))}`) +
+    ` on outstanding principal` +
+    (isIO(l) ? `\nMonthly interest: ${rupee(c.interest)} (reduces if you return part of the principal), due on ${ord(l.due_day)} of every month\nPrincipal ${rupee(l.principal)} to be returned by ${fmtMonth(loanEnd(l))}`
+             : `\nEMI: principal ${rupee(c.principalPart)} + interest, ${l.months} months, due on ${ord(l.due_day)} of every month\nFirst EMI ${rupee(c.emi)} (${fmtMonth(parseYmd(l.start_date))}), reducing to ${rupee(c.lastEmi)} (${fmtMonth(loanEnd(l))})`) +
     `\nTotal payable: ${rupee(c.totalPayable)}\nThank you.` +
     (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
 }
@@ -1085,8 +1103,8 @@ function loanCloseText(p, l) {
 }
 
 function loanLine(l, st, withBtn = true) {
-  const c = loanCalc(l), b = loanBalance(l, st), amt = isIO(l) ? b.monthlyInterest : c.emi, w = isIO(l) ? "interest" : "EMI";
-  const txt = (st.kind === "over" ? `${st.overdue.length} ${w} pending since ${fmtDate(st.overdue[0].due)} · ${rupee(st.overdue.length * amt)}`
+  const b = loanBalance(l, st), amt = b.nextAmt, w = isIO(l) ? "interest" : "EMI";
+  const txt = (st.kind === "over" ? `${st.overdue.length} ${w} pending since ${fmtDate(st.overdue[0].due)} · ${rupee(b.overdueAmt)}`
     : st.kind === "closed" ? `Closed ${fmtDate(parseYmd(l.closed_on))}`
     : st.kind === "princ" ? `Principal ${rupee(b.principalOut)} to return`
     : st.kind === "done" ? "All paid" : `${w} ${rupee(amt)} due ${fmtDate(st.next.due)}`) +
@@ -1108,7 +1126,7 @@ function personLoansCard(p) {
     ${pl.map(l => { const st = loanSt(l), c = loanCalc(l), b = loanBalance(l, st); return `
       <div class="rdcard"><div class="row" style="border:none;padding:0">
         <div class="info"><div class="link" data-loan="${l.id}">${esc(loanName(l))}</div>
-          <div class="muted">${isIO(l) ? "Interest-only · " : ""}${rupee(l.principal)} at ${l.rate_pct}%/month · ${isIO(l) ? `interest ${rupee(b.monthlyInterest)}` : `EMI ${rupee(c.emi)}`} × ${l.months} · paid ${st.paidCount}/${st.total} · balance ${rupee(b.dueLeft)}${b.pendingPrincipal > 0 ? ` · <b style="color:var(--red)">pending principal ${rupee(b.pendingPrincipal)}</b>` : ""}</div></div>
+          <div class="muted">${isIO(l) ? "Interest-only · " : ""}${rupee(l.principal)} at ${l.rate_pct}%/month · ${l.closed_on ? "" : `next ${isIO(l) ? "interest" : "EMI"} ${rupee(b.nextAmt)} · `}${l.months} months · paid ${st.paidCount}/${st.total} · balance ${rupee(b.dueLeft)}${b.pendingPrincipal > 0 ? ` · <b style="color:var(--red)">pending principal ${rupee(b.pendingPrincipal)}</b>` : ""}</div></div>
         ${badge(st)}${lateBadge(st)}
         ${st.kind === "done" ? `<button class="small primary" data-close-loan="${l.id}">Close loan</button>` : st.kind === "princ" ? `<button class="small primary" data-prin-loan="${l.id}">Receive principal</button>` : st.kind !== "closed" ? `<button class="small" data-pay-loan="${l.id}">Mark paid</button>` : ""}
         <button class="small" data-loan="${l.id}">Open</button>
@@ -1126,14 +1144,14 @@ function customerLoansHtml(me) {
         ${badge(st)}
       </div>
       <div class="kv">
-        ${isIO(l) ? `<div>Monthly interest</div><div>${rupee(b.monthlyInterest)} (due on ${ord(l.due_day)}) · principal due by ${fmtMonth(loanEnd(l))}</div>`
-          : `<div>EMI</div><div>${rupee(c.emi)} × ${l.months} months (due on ${ord(l.due_day)})</div>`}
+        ${isIO(l) ? `<div>Monthly interest</div><div>${rupee(b.monthlyInterest)} (${l.rate_pct}% of outstanding, due on ${ord(l.due_day)}) · principal due by ${fmtMonth(loanEnd(l))}</div>`
+          : `<div>EMI</div><div>principal ${rupee(c.principalPart)} + ${l.rate_pct}% interest on outstanding · ${l.months} months (due on ${ord(l.due_day)})${l.closed_on ? "" : ` · next ${rupee(b.nextAmt)}`}</div>`}
         <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))}</div>
         <div>Paid</div><div>${st.paidCount} of ${st.total} months · ${rupee(st.paidAmt)}${st.intOnly.length && !isIO(l) ? ` (${st.intOnly.length} interest only)` : ""}</div>
         ${b.repaid ? `<div>Principal repaid</div><div>${rupee(b.repaid)}</div>` : ""}
         ${!l.closed_on ? `<div>Principal outstanding</div><div>${rupee(b.principalOut)}${b.pendingPrincipal > 0 ? ` · <span style="color:var(--red)">pending now ${rupee(b.pendingPrincipal)}</span>` : ""}</div>` : ""}
         ${st.late.length ? `<div>Late payments</div><div style="color:#b9770e">${st.late.length}: ${st.late.map(i => fmtMonth(i.first)).join(", ")}</div>` : ""}
-        ${st.kind === "over" ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(st.overdue.length * (isIO(l) ? b.monthlyInterest : c.emi))}</div>` : ""}
+        ${st.kind === "over" ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(b.overdueAmt)}</div>` : ""}
         ${st.next && !l.closed_on ? `<div>Next EMI</div><div>${fmtDate(st.next.due)}</div>` : ""}
         ${l.closed_on ? `<div>Closed on</div><div>${fmtDate(parseYmd(l.closed_on))}</div>` : `<div>Balance to pay</div><div><b>${rupee(b.dueLeft)}</b></div>`}
       </div>
@@ -1144,7 +1162,7 @@ function customerLoansHtml(me) {
 
 /* ----- EMI schedule table ----- */
 function loanTable(l, st, adminMode) {
-  const today = todayDate(), c = loanCalc(l), person = persons.find(x => x.id === l.person_id);
+  const today = todayDate(), b = loanBalance(l, st), person = persons.find(x => x.id === l.person_id);
   const canEdit = adminMode && !l.closed_on;
   const rows = st.inst.map(i => {
     const p = st.paid.get(i.month);
@@ -1163,9 +1181,9 @@ function loanTable(l, st, adminMode) {
       status = i.due < today ? `<span class="badge b-over">Pending (late)</span>` : today >= remind ? `<span class="badge b-due">Due ${fmtDate(i.due)}</span>` : `<span class="muted">Upcoming</span>`;
       if (canEdit && i.due - today <= 31 * DAY) action = `<button class="small" data-pay-loan="${l.id}" data-month="${i.month}">Mark paid</button>`;
     }
-    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td class="hide-sm">${rupee(isIO(l) ? c.interest : c.emi)}</td><td>${status}</td>${adminMode ? `<td>${action}</td>` : ""}</tr>`;
+    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td class="hide-sm">${p ? rupee(p.amount) : b.expect.get(i.month) ? `${rupee(b.expect.get(i.month).amount)}<div class="muted" style="font-size:11px">${isIO(l) ? "" : `${rupee(b.expect.get(i.month).principal)} + `}${rupee(b.expect.get(i.month).interest)} int.</div>` : "–"}</td><td>${status}</td>${adminMode ? `<td>${action}</td>` : ""}</tr>`;
   }).join("");
-  return `<table><thead><tr><th>#</th><th>Month</th><th class="hide-sm">Due date</th><th class="hide-sm">${isIO(l) ? "Interest" : "EMI"}</th><th>Status</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` + prinTable(l, adminMode);
+  return `<table><thead><tr><th>#</th><th>Month</th><th class="hide-sm">Due date</th><th class="hide-sm">${isIO(l) ? "Interest" : "EMI"} amount</th><th>Status</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` + prinTable(l, adminMode);
 }
 
 function prinTable(l, adminMode) {
@@ -1214,10 +1232,11 @@ function renderLoan(id) {
         <div>Loan amount</div><div><b>${rupee(l.principal)}</b> given on ${fmtDate(parseYmd(l.given_on))}</div>
         <div>Processing fee</div><div>${rupee(l.processing_fee)} → amount handed over ${rupee(c.disbursed)}</div>
         <div>Loan type</div><div>${isIO(l) ? "Interest-only (principal returned at end)" : "EMI (principal + interest monthly)"}</div>
-        <div>Interest</div><div>${l.rate_pct}% per month flat = ${rupee(c.interest)}/month${isIO(l) ? (b.monthlyInterest !== c.interest ? ` · now ${rupee(b.monthlyInterest)} on outstanding principal` : "") : ` (total ${rupee(c.totalInterest)})`}</div>
-        ${isIO(l) ? "" : `<div>EMI</div><div><b>${rupee(c.emi)}</b> × ${l.months} months (principal ${rupee(c.principalPart)} + interest ${rupee(c.interest)}) · due on ${ord(l.due_day)}</div>`}
+        <div>Interest</div><div>${l.rate_pct}% per month on outstanding principal${l.closed_on ? "" : ` · this month ${rupee(b.monthlyInterest)}`}</div>
+        ${isIO(l) ? `<div>Due date</div><div>${ord(l.due_day)} of every month</div>`
+          : `<div>EMI</div><div>principal ${rupee(c.principalPart)} + interest · ${l.months} months · due on ${ord(l.due_day)}<br><span class="muted">planned: ${rupee(c.emi)} first → ${rupee(c.lastEmi)} last</span>${l.closed_on ? "" : ` · <b>next ${rupee(b.nextAmt)}</b>`}</div>`}
         <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))}</div>
-        <div>Total payable</div><div>${rupee(c.totalPayable)}</div>
+        <div>Total payable (plan)</div><div>${rupee(c.totalPayable)} (interest ${rupee(c.totalInterest)})</div>
         <div>Paid so far</div><div>${st.paidCount}/${st.total} months · ${rupee(st.paidAmt)}${st.intOnly.length && !isIO(l) ? ` (${st.intOnly.length} interest only)` : ""}</div>
         ${b.repaid ? `<div>Principal repaid</div><div>${rupee(b.repaid)}</div>` : ""}
         ${b.pendingPrincipal > 0 ? `<div>Pending principal</div><div style="color:var(--red)"><b>${rupee(b.pendingPrincipal)}</b> (to collect now)</div>` : ""}
@@ -1246,7 +1265,7 @@ function renderLoanDashboard() {
   const pById = new Map(persons.map(p => [p.id, p]));
   const outPrincipal = active.reduce((s, l) => s + loanBalance(l).principalOut, 0);
   const outDue = active.reduce((s, l) => s + loanBalance(l).dueLeft, 0);
-  const overAmt = loans.reduce((s, l) => { const st = loanSt(l); return s + st.overdue.length * (isIO(l) ? loanBalance(l, st).monthlyInterest : loanCalc(l).emi); }, 0);
+  const overAmt = loans.reduce((s, l) => s + loanBalance(l).overdueAmt, 0);
   const groupRow = ({ p, items }) => `<div class="row"><div class="info">
       <div class="link" data-person="${p.id}">${esc(p.name)}</div><div class="muted">📱 ${esc(p.phone)}</div>
       ${items.map(x => loanLine(x.l, x.st)).join("")}</div>
@@ -1261,8 +1280,8 @@ function renderLoanDashboard() {
   const lById = new Map(loans.map(l => [l.id, l]));
   const pays = loanPays.filter(x => inM(x.paid_on)).sort((a, b) => b.paid_on.localeCompare(a.paid_on));
   const emiIn = pays.reduce((s, x) => s + Number(x.amount), 0);
-  const interestIn = pays.reduce((s, x) => { const l = lById.get(x.loan_id); if (!l) return s; const c = loanCalc(l);
-    return s + (x.kind === "interest" || isIO(l) ? Number(x.amount) : (c.emi ? Number(x.amount) * c.interest / c.emi : 0)); }, 0);
+  const interestIn = pays.reduce((s, x) => { const l = lById.get(x.loan_id); if (!l) return s;
+    return s + (x.kind === "interest" || isIO(l) ? Number(x.amount) : Math.max(0, Number(x.amount) - loanCalc(l).principalPart)); }, 0);
   const prinM = prinPays.filter(x => inM(x.paid_on));
   const prinIn = prinM.reduce((s, x) => s + Number(x.amount), 0);
   const pendingPrin = loans.reduce((s, l) => s + loanBalance(l).pendingPrincipal, 0);
@@ -1329,8 +1348,8 @@ function updLoanCalc() {
   if (!l.principal || !l.months) { $("ln_calc").textContent = ""; return; }
   const c = loanCalc(l);
   $("ln_calc").textContent = (isIO(l)
-    ? `Monthly interest: ${rupee(c.interest)} for ${l.months} months\nPrincipal ${rupee(l.principal)} returned at the end (or in parts any time)`
-    : `EMI: ${rupee(c.emi)} per month (principal ${rupee(c.principalPart)} + interest ${rupee(c.interest)})`) +
+    ? `Monthly interest: ${rupee(c.interest)} (${l.rate_pct}% of outstanding) for ${l.months} months\nPrincipal ${rupee(l.principal)} returned at the end (or in parts any time – interest then reduces)`
+    : `EMI: principal ${rupee(c.principalPart)} + ${l.rate_pct}% interest on outstanding\nFirst EMI ${rupee(c.emi)} → reducing to last EMI ${rupee(c.lastEmi)}`) +
     `\nTotal payable: ${rupee(c.totalPayable)} · total interest ${rupee(c.totalInterest)}\nAmount to hand over: ${rupee(c.disbursed)}`;
 }
 $("ln_type").addEventListener("change", updLoanCalc);
@@ -1403,11 +1422,11 @@ $("loanCloseForm").addEventListener("submit", async (e) => {
 function setupLoanExport() {
   const pById = new Map(persons.map(p => [p.id, p]));
   $("expLoan").onclick = () => {
-    const rows = [["Name","Mobile","Loan","Type","Account","Loan Amount","Rate %/month","Months","Processing Fee","Given On","First EMI","EMI","Total Payable","Months Paid","Late","Pending Months","Amount Paid","Principal Repaid","Principal Outstanding","Pending Principal","Balance","Status","Closed On","Settlement"]];
+    const rows = [["Name","Mobile","Loan","Type","Account","Loan Amount","Rate %/month","Months","Processing Fee","Given On","First EMI","Next Amount","Total Payable (plan)","Months Paid","Late","Pending Months","Amount Paid","Principal Repaid","Principal Outstanding","Pending Principal","Balance","Status","Closed On","Settlement"]];
     for (const l of loans) {
       const p = pById.get(l.person_id), st = loanSt(l), c = loanCalc(l), b = loanBalance(l, st);
       rows.push([p?.name, p?.phone, "Loan " + l.loan_no, isIO(l) ? "Interest-only" : "EMI", l.account_no || "", l.principal, l.rate_pct, l.months, l.processing_fee, l.given_on, l.start_date.slice(0, 7),
-        isIO(l) ? c.interest : c.emi, c.totalPayable, st.paidCount, st.late.length, st.overdue.length, st.paidAmt, b.repaid, b.principalOut, b.pendingPrincipal, b.dueLeft,
+        l.closed_on ? "" : b.nextAmt, c.totalPayable, st.paidCount, st.late.length, st.overdue.length, st.paidAmt, b.repaid, b.principalOut, b.pendingPrincipal, b.dueLeft,
         {done:"Ready to close",closed:"Closed",over:"Overdue",due:"Due this month",ok:"Up to date",princ:"Principal pending"}[st.kind], l.closed_on || "", l.settlement ?? ""]);
     }
     downloadCsv(rows, `loans-summary-${ymd(todayDate())}.csv`);

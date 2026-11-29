@@ -138,6 +138,14 @@
     <div id="payErr" class="err"></div>
     <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save payment</button></div>
   </form>
+  <div id="payDone" class="hidden">
+    <h2>Payment saved</h2>
+    <div class="okmsg" id="payDoneMsg" style="white-space:pre-line"></div>
+    <div class="actions">
+      <a class="btn wa" id="payShareWa" target="_blank" rel="noopener">Send receipt on WhatsApp</a>
+      <button type="button" data-close class="primary">Done</button>
+    </div>
+  </div>
 </dialog>
 
 <!-- Close RD -->
@@ -321,6 +329,8 @@ function render() {
 
 function instalmentTable(r, st, adminMode) {
   const today = todayDate();
+  const showReceipt = adminMode;
+  const person = adminMode ? persons.find(x => x.id === r.person_id) : null;
   if (r.closed_on) adminMode = false;
   const rows = st.inst.map(i => {
     const p = st.paid.get(i.month);
@@ -329,16 +339,17 @@ function instalmentTable(r, st, adminMode) {
       const lateDays = Math.round((parseYmd(p.paid_on) - i.due) / DAY);
       status = (lateDays > 0 ? `<span class="badge" style="background:#fff0e0;color:#b9770e">Late payment · ${lateDays} day${lateDays > 1 ? "s" : ""}</span>` : `<span class="badge b-ok">Paid on time</span>`) +
         ` <span class="muted">${fmtDate(parseYmd(p.paid_on))} · ${rupee(p.amount)}${p.note ? " · " + esc(p.note) : ""}</span>`;
-      if (adminMode) action = `<button class="small" data-undo="${p.id}">Undo</button>`;
+      if (showReceipt) action = `<a class="btn wa small" target="_blank" rel="noopener" title="Send receipt" href="${waLinkText(person.phone, receiptText(person, r, p))}">Receipt</a>`;
+      if (adminMode) action += ` <button class="small" data-undo="${p.id}">Undo</button>`;
     } else {
       const d = Math.round((i.due - today) / DAY);
       const remind = new Date(i.first.getFullYear(), i.first.getMonth(), REMIND_DAY);
       status = i.due < today ? `<span class="badge b-over">Pending (late)</span>` : today >= remind ? `<span class="badge b-due">Due ${fmtDate(i.due)}</span>` : `<span class="muted">Upcoming</span>`;
       if (adminMode && i.due - today <= 31 * DAY) action = `<button class="small" data-pay="${r.id}" data-month="${i.month}">Mark paid</button>`;
     }
-    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td>${status}</td>${adminMode ? `<td>${action}</td>` : ""}</tr>`;
+    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td>${status}</td>${showReceipt ? `<td>${action}</td>` : ""}</tr>`;
   }).join("");
-  return `<table><thead><tr><th>#</th><th>Month</th><th class="hide-sm">Due date</th><th>Status</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table><thead><tr><th>#</th><th>Month</th><th class="hide-sm">Due date</th><th>Status</th>${showReceipt ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /* ===== Customer view ===== */
@@ -622,6 +633,7 @@ function openPayDlg(rid, month) {
   $("p_month").value = month && choices.some(i => i.month === month) ? month : choices[0].month;
   $("p_amt").value = r.monthly_amount; $("p_date").value = ymd(today); $("p_note").value = "";
   updLate();
+  $("payForm").classList.remove("hidden"); $("payDone").classList.add("hidden");
   $("payErr").textContent = ""; $("payDlg").showModal();
 }
 function updLate() {
@@ -633,11 +645,23 @@ $("p_month").addEventListener("change", updLate); $("p_date").addEventListener("
 $("payForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const rec = { rd_id: $("p_rid").value, month: $("p_month").value, amount: Number($("p_amt").value), paid_on: $("p_date").value, note: $("p_note").value.trim() || null };
-  const { error } = await sb.from("rd_payments").insert(rec);
+  const { data: saved, error } = await sb.from("rd_payments").insert(rec).select().single();
   if (error) { $("payErr").textContent = error.message; return; }
-  $("payDlg").close(); await loadData();
+  await loadData();   // refresh totals first so the receipt shows updated "paid so far"
+  const r = rds.find(x => x.id === saved.rd_id), p = persons.find(x => x.id === r.person_id);
+  $("payDoneMsg").textContent = receiptText(p, r, saved);
+  $("payShareWa").href = waLinkText(p.phone, receiptText(p, r, saved));
+  $("payForm").classList.add("hidden"); $("payDone").classList.remove("hidden");
+  if (!$("payDlg").open) $("payDlg").showModal();
 });
 
+function receiptText(p, r, pm) {
+  const due = dueOf(r, pm.month), late = parseYmd(pm.paid_on) > due;
+  const st = statusOf(r);
+  return `Dear ${p.name}, payment received for your ${rdName(r)}.\nMonth: ${fmtMonth(parseYmd(pm.month))}\nAmount: ${rupee(pm.amount)}\nPaid on: ${fmtDate(parseYmd(pm.paid_on))}` +
+    (late ? ` (late payment, due date was ${fmtDate(due)})` : "") +
+    `\nPaid so far: ${st.paidCount} of ${st.total} months (${rupee(st.paidAmt)})\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
+}
 function closeText(p, r) {
   return `Dear ${p.name}, your ${rdName(r)} is closed on ${fmtDate(parseYmd(r.closed_on))}.\nPrincipal: ${rupee(r.principal)}\nBonus: ${rupee(r.bonus)}\nTotal amount: ${rupee(r.payout)}\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
 }

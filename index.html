@@ -1031,6 +1031,21 @@ function loanSt(l) {
   const pays = [...st.paid.values()];
   st.emiCount = pays.filter(x => x.kind !== "interest").length;
   st.intOnly = pays.filter(x => x.kind === "interest");
+  if (!l.closed_on && st.unpaid.length) {
+    // months left with nothing to pay (principal already fully repaid early) are not needed
+    const ex = loanBalance(l, st).expect;
+    st.notNeeded = new Set(st.unpaid.filter(i => (ex.get(i.month)?.amount || 0) <= 0).map(i => i.month));
+    if (st.notNeeded.size) {
+      st.unpaid = st.unpaid.filter(i => !st.notNeeded.has(i.month));
+      st.overdue = st.overdue.filter(i => !st.notNeeded.has(i.month));
+      if (!st.unpaid.length) { st.kind = "done"; st.next = null; }
+      else if (!st.overdue.length && st.kind === "over") {
+        st.next = st.unpaid[0];
+        const today = todayDate(), remind = new Date(st.next.first.getFullYear(), st.next.first.getMonth(), REMIND_DAY);
+        st.kind = today >= remind ? "due" : "ok";
+      }
+    }
+  }
   if (st.kind === "done" && loanBalance(l, st).principalOut > 0.5) st.kind = "princ";
   return st;
 }
@@ -1176,6 +1191,8 @@ function loanTable(l, st, adminMode) {
       if (canEdit) action += ` <button class="small" data-undo-loan="${p.id}">Undo</button>`;
     } else if (l.closed_on) {
       status = `<span class="muted">Settled at closing</span>`;
+    } else if (st.notNeeded?.has(i.month)) {
+      status = `<span class="muted">Not needed – principal fully repaid</span>`;
     } else {
       const remind = new Date(i.first.getFullYear(), i.first.getMonth(), REMIND_DAY);
       status = i.due < today ? `<span class="badge b-over">Pending (late)</span>` : today >= remind ? `<span class="badge b-due">Due ${fmtDate(i.due)}</span>` : `<span class="muted">Upcoming</span>`;

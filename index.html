@@ -371,25 +371,49 @@ function renderDashboard() {
 }
 
 /* ===== Admin: customers list ===== */
+let filt = { q: "", start: "", amt: "", status: "" };
 function renderPersons() {
+  const months = [...new Set(rds.map(r => r.start_date.slice(0, 7)))].sort().reverse();
+  const amts = [...new Set(rds.map(r => Number(r.monthly_amount)))].sort((a, b) => a - b);
+  const opt = (v, label, cur) => `<option value="${esc(v)}"${String(cur) === String(v) ? " selected" : ""}>${esc(label)}</option>`;
   $("view").innerHTML = `
-    <div class="toolbar"><input id="search" placeholder="Search name, mobile or RD account no…">
+    <div class="toolbar"><input id="search" placeholder="Search name, mobile or RD account no…" value="${esc(filt.q)}">
       <button class="primary" data-add-person>+ Add customer</button></div>
+    <div class="card">
+      <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        <div><label style="margin-top:0">Start month</label><select id="f_start">${opt("", "All months", filt.start)}${months.map(m => opt(m, fmtMonth(parseYmd(m + "-01")), filt.start)).join("")}</select></div>
+        <div><label style="margin-top:0">Monthly amount</label><select id="f_amt">${opt("", "All amounts", filt.amt)}${amts.map(a => opt(a, rupee(a), filt.amt)).join("")}</select></div>
+        <div><label style="margin-top:0">Status</label><select id="f_status">${opt("", "All", filt.status)}${opt("over", "Overdue", filt.status)}${opt("due", "Due soon", filt.status)}${opt("ok", "Up to date", filt.status)}${opt("done", "Completed", filt.status)}</select></div>
+      </div>
+      <div class="actions left" style="margin-top:10px"><span id="f_count" class="muted" style="align-self:center;flex:1"></span><button class="small" id="f_clear">Clear filters</button></div>
+    </div>
     <div class="card" id="plist"></div>`;
   const draw = () => {
-    const q = $("search").value.trim().toLowerCase();
-    const list = persons.filter(p => !q || p.name.toLowerCase().includes(q) || p.phone.includes(q) ||
-      (rdsByPerson.get(p.id) || []).some(r => String(r.account_no || "").toLowerCase().includes(q)));
-    $("plist").innerHTML = list.map(p => {
+    filt = { q: $("search").value.trim().toLowerCase(), start: $("f_start").value, amt: $("f_amt").value, status: $("f_status").value };
+    const rdFilter = filt.start || filt.amt || filt.status;
+    const rdMatch = (r) => (!filt.start || r.start_date.startsWith(filt.start)) &&
+      (!filt.amt || Number(r.monthly_amount) === Number(filt.amt)) && (!filt.status || statusOf(r).kind === filt.status);
+    const rows = [];
+    let rdCount = 0, rdTotal = 0;
+    for (const p of persons) {
       const prds = rdsByPerson.get(p.id) || [];
-      const st = worst(prds.map(statusOf));
-      return `<div class="row"><div class="info">
+      if (filt.q && !(p.name.toLowerCase().includes(filt.q) || p.phone.includes(filt.q) ||
+          prds.some(r => String(r.account_no || "").toLowerCase().includes(filt.q)))) continue;
+      const matched = rdFilter ? prds.filter(rdMatch) : prds;
+      if (rdFilter && !matched.length) continue;
+      rdCount += matched.length; rdTotal += matched.reduce((s, r) => s + Number(r.monthly_amount), 0);
+      rows.push(`<div class="row"><div class="info">
           <div class="link" data-person="${p.id}">${esc(p.name)}</div>
-          <div class="muted">📱 ${esc(p.phone)} · ${prds.length} RD${prds.length !== 1 ? "s" : ""} · ${p.user_id ? "🔑 Login active" : "No login"}</div></div>
-        ${badge(st)}</div>`;
-    }).join("") || `<div class="muted">${persons.length ? "No match." : "No customers yet."}</div>`;
+          <div class="muted">📱 ${esc(p.phone)} · ${prds.length} RD${prds.length !== 1 ? "s" : ""} · ${p.user_id ? "🔑 Login active" : "No login"}</div>
+          ${rdFilter ? matched.map(r => `<div class="rdline"><b class="link" data-rd="${r.id}">RD ${r.rd_no}</b> <span class="muted">${r.account_no ? "A/c " + esc(r.account_no) + " · " : ""}${rupee(r.monthly_amount)}/month · from ${fmtMonth(parseYmd(r.start_date))}</span> ${badge(statusOf(r))}</div>`).join("") : ""}
+        </div>${rdFilter ? "" : badge(worst(prds.map(statusOf)))}</div>`);
+    }
+    $("f_count").textContent = `${rows.length} customer${rows.length !== 1 ? "s" : ""} · ${rdCount} RD${rdCount !== 1 ? "s" : ""} · ${rupee(rdTotal)}/month`;
+    $("plist").innerHTML = rows.join("") || `<div class="muted">${persons.length ? "No customers match these filters." : "No customers yet."}</div>`;
   };
-  $("search").addEventListener("input", draw); draw();
+  ["search", "f_start", "f_amt", "f_status"].forEach(id => $(id).addEventListener(id === "search" ? "input" : "change", draw));
+  $("f_clear").onclick = () => { $("search").value = ""; $("f_start").value = ""; $("f_amt").value = ""; $("f_status").value = ""; draw(); };
+  draw();
 }
 
 /* ===== Admin: person page ===== */

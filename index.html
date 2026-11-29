@@ -204,7 +204,7 @@
       <div><label>Processing fee (₹)</label><input id="ln_fee" type="number" min="0" step="0.01" value="0"></div>
       <div><label>Loan given on *</label><input id="ln_given" type="date" required></div>
       <div><label>First EMI month *</label><input id="ln_start" type="month" required></div>
-      <div><label>EMI due day *</label><input id="ln_day" type="number" min="1" max="31" required value="10"></div>
+      <div><label>EMI due day (same date as loan given) *</label><input id="ln_day" type="number" min="1" max="31" required></div>
       <div><label>Loan account no.</label><input id="ln_acc"></div>
     </div>
     <label>Notes</label><input id="ln_notes" placeholder="optional, e.g. guarantor, purpose">
@@ -1007,6 +1007,7 @@ document.addEventListener("click", async (e) => {
    LOANS  (flat interest % per month on principal, EMI due on due_day)
    ===================================================================== */
 const r2 = (n) => Math.round(n * 100) / 100;
+const ord = (n) => n + ([, "st", "nd", "rd"][(n % 100 >> 3 ^ 1) && n % 10] || "th");
 const isIO = (l) => l.loan_type === "interest_only";
 function loanCalc(l) {
   const io = isIO(l);
@@ -1071,8 +1072,8 @@ function loanGivenText(p, l) {
   return `Dear ${p.name}, your ${loanName(l)} details:\nLoan amount: ${rupee(l.principal)}` +
     (Number(l.processing_fee) ? `\nProcessing fee: ${rupee(l.processing_fee)} (amount given ${rupee(c.disbursed)})` : "") +
     `\nInterest: ${l.rate_pct}% per month` +
-    (isIO(l) ? `\nMonthly interest: ${rupee(c.interest)} × ${l.months} months, due on ${l.due_day}th of every month\nPrincipal ${rupee(l.principal)} to be returned by ${fmtMonth(loanEnd(l))}`
-             : `\nEMI: ${rupee(c.emi)} × ${l.months} months, due on ${l.due_day}th of every month\nFirst EMI: ${fmtMonth(parseYmd(l.start_date))}, last EMI: ${fmtMonth(loanEnd(l))}`) +
+    (isIO(l) ? `\nMonthly interest: ${rupee(c.interest)} × ${l.months} months, due on ${ord(l.due_day)} of every month\nPrincipal ${rupee(l.principal)} to be returned by ${fmtMonth(loanEnd(l))}`
+             : `\nEMI: ${rupee(c.emi)} × ${l.months} months, due on ${ord(l.due_day)} of every month\nFirst EMI: ${fmtMonth(parseYmd(l.start_date))}, last EMI: ${fmtMonth(loanEnd(l))}`) +
     `\nTotal payable: ${rupee(c.totalPayable)}\nThank you.` +
     (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
 }
@@ -1125,8 +1126,8 @@ function customerLoansHtml(me) {
         ${badge(st)}
       </div>
       <div class="kv">
-        ${isIO(l) ? `<div>Monthly interest</div><div>${rupee(b.monthlyInterest)} (due on ${l.due_day}th) · principal due by ${fmtMonth(loanEnd(l))}</div>`
-          : `<div>EMI</div><div>${rupee(c.emi)} × ${l.months} months (due on ${l.due_day}th)</div>`}
+        ${isIO(l) ? `<div>Monthly interest</div><div>${rupee(b.monthlyInterest)} (due on ${ord(l.due_day)}) · principal due by ${fmtMonth(loanEnd(l))}</div>`
+          : `<div>EMI</div><div>${rupee(c.emi)} × ${l.months} months (due on ${ord(l.due_day)})</div>`}
         <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))}</div>
         <div>Paid</div><div>${st.paidCount} of ${st.total} months · ${rupee(st.paidAmt)}${st.intOnly.length && !isIO(l) ? ` (${st.intOnly.length} interest only)` : ""}</div>
         ${b.repaid ? `<div>Principal repaid</div><div>${rupee(b.repaid)}</div>` : ""}
@@ -1214,7 +1215,7 @@ function renderLoan(id) {
         <div>Processing fee</div><div>${rupee(l.processing_fee)} → amount handed over ${rupee(c.disbursed)}</div>
         <div>Loan type</div><div>${isIO(l) ? "Interest-only (principal returned at end)" : "EMI (principal + interest monthly)"}</div>
         <div>Interest</div><div>${l.rate_pct}% per month flat = ${rupee(c.interest)}/month${isIO(l) ? (b.monthlyInterest !== c.interest ? ` · now ${rupee(b.monthlyInterest)} on outstanding principal` : "") : ` (total ${rupee(c.totalInterest)})`}</div>
-        ${isIO(l) ? "" : `<div>EMI</div><div><b>${rupee(c.emi)}</b> × ${l.months} months (principal ${rupee(c.principalPart)} + interest ${rupee(c.interest)}) · due on ${l.due_day}th</div>`}
+        ${isIO(l) ? "" : `<div>EMI</div><div><b>${rupee(c.emi)}</b> × ${l.months} months (principal ${rupee(c.principalPart)} + interest ${rupee(c.interest)}) · due on ${ord(l.due_day)}</div>`}
         <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))}</div>
         <div>Total payable</div><div>${rupee(c.totalPayable)}</div>
         <div>Paid so far</div><div>${st.paidCount}/${st.total} months · ${rupee(st.paidAmt)}${st.intOnly.length && !isIO(l) ? ` (${st.intOnly.length} interest only)` : ""}</div>
@@ -1310,7 +1311,7 @@ function renderLoanDashboard() {
       ${sc(rupee(outPrincipal), `Principal outstanding · to collect ${rupee(outDue)}`)}
       ${sc(rupee(r2(pendingPrin)), "Pending principal (skipped / due now)", "var(--red)")}
       ${sc(String(over.length), `Overdue · ${rupee(overAmt)}`, "var(--red)")}
-      ${sc(String(due.length), `EMI due this month (by ${DEFAULT_DUE_DAY}th)`, "var(--amber)")}
+      ${sc(String(due.length), `EMI due this month`, "var(--amber)")}
     </div>
     <div class="card"><h2>Overdue EMIs</h2>${over.map(groupRow).join("") || `<div class="muted">No overdue EMIs.</div>`}</div>
     <div class="card"><h2>EMI due this month – send reminders</h2>${due.map(groupRow).join("") || `<div class="muted">No pending EMIs for this month.</div>`}</div>
@@ -1333,6 +1334,13 @@ function updLoanCalc() {
     `\nTotal payable: ${rupee(c.totalPayable)} · total interest ${rupee(c.totalInterest)}\nAmount to hand over: ${rupee(c.disbursed)}`;
 }
 $("ln_type").addEventListener("change", updLoanCalc);
+// loan month = given date to the same date next month: due day = day given, first EMI = next month
+function syncLoanDates() {
+  const g = $("ln_given").value; if (!g) return;
+  const d = parseYmd(g), next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+  $("ln_day").value = d.getDate(); $("ln_start").value = ymd(next).slice(0, 7);
+}
+$("ln_given").addEventListener("change", syncLoanDates);
 ["ln_amt", "ln_rate", "ln_months", "ln_fee"].forEach(id => $(id).addEventListener("input", updLoanCalc));
 function openLoanDlg(l, personId) {
   const today = todayDate();
@@ -1347,9 +1355,8 @@ function openLoanDlg(l, personId) {
   $("ln_type").value = l?.loan_type || "emi";
   $("ln_amt").value = l?.principal || ""; $("ln_rate").value = l?.rate_pct ?? 2; $("ln_months").value = l?.months || 10;
   $("ln_fee").value = l?.processing_fee ?? 0; $("ln_given").value = l?.given_on || ymd(today);
-  const nextM = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-  $("ln_start").value = (l?.start_date || ymd(nextM)).slice(0, 7);
-  $("ln_day").value = l?.due_day || DEFAULT_DUE_DAY; $("ln_acc").value = l?.account_no || ""; $("ln_notes").value = l?.notes || "";
+  if (l) { $("ln_start").value = l.start_date.slice(0, 7); $("ln_day").value = l.due_day; }
+  else syncLoanDates(); $("ln_acc").value = l?.account_no || ""; $("ln_notes").value = l?.notes || "";
   $("loanErr").textContent = ""; updLoanCalc(); $("loanDlg").showModal();
 }
 $("loanForm").addEventListener("submit", async (e) => {

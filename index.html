@@ -462,11 +462,30 @@ function renderMonthReport() {
   const advOut = rds.filter(r => r.advance_amount && !r.closed_on);
   const advOutAmt = advOut.reduce((s, r) => s + Number(r.advance_amount), 0);
   const label = reportMonth === "all" ? "All time" : fmtMonth(parseYmd(reportMonth + "-01"));
+  const net = recv - advGiven - sum("payout");
+  // all-time balance in hand
+  const allIn = payments.reduce((s2, pm) => s2 + Number(pm.amount), 0);
+  const allAdv = rds.reduce((s2, r) => s2 + Number(r.advance_amount || 0), 0);
+  const allOut = rds.reduce((s2, r) => s2 + Number(r.payout || 0), 0);
+  const balance = allIn - allAdv - allOut;
+  const netCard = (title, amt, inA, advA, outA, bonA) => `
+    <div style="border:2px solid ${amt >= 0 ? "var(--green)" : "var(--red)"};border-radius:12px;padding:12px;flex:1;min-width:240px">
+      <div class="muted">${title}</div>
+      <div style="font-size:26px;font-weight:700;color:${amt >= 0 ? "var(--green)" : "var(--red)"}">${amt < 0 ? "− " : ""}${rupee(Math.abs(amt))}</div>
+      <div class="kv" style="font-size:13px;margin-top:6px">
+        <div>Collected</div><div>${rupee(inA)}</div>
+        <div>− Advances given</div><div>${rupee(advA)}</div>
+        <div>− RD closing payouts</div><div>${rupee(outA)} <span class="muted">(incl. bonus ${rupee(bonA)})</span></div>
+      </div></div>`;
   el.innerHTML = `
     <div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">Report for ${label}</h2>
       <select id="repMonth" style="width:auto">${months.map(m => `<option value="${m}"${m === reportMonth ? " selected" : ""}>${fmtMonth(parseYmd(m + "-01"))}</option>`).join("")}
         <option value="all"${reportMonth === "all" ? " selected" : ""}>All time</option></select></div>
-    <div class="stats" style="margin:8px 0 0">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">
+      ${netCard(`Net amount – ${label}`, net, recv, advGiven, sum("payout"), sum("bonus"))}
+      ${reportMonth === "all" ? "" : netCard("Total balance in hand (all time)", balance, allIn, allAdv, allOut, rds.reduce((s2, r) => s2 + Number(r.bonus || 0), 0))}
+    </div>
+    <div class="stats" style="margin:12px 0 0">
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n" style="color:var(--green)">${rupee(recv)}</div><div class="l">Collected · ${pays.length} payment${pays.length !== 1 ? "s" : ""}${lateN ? ` · ${lateN} late` : ""}</div></div>
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("payout"))}</div><div class="l">Paid out · ${closed.length} RD${closed.length !== 1 ? "s" : ""} closed</div></div>
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("principal"))}</div><div class="l">Principal returned</div></div>

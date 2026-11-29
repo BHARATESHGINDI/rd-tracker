@@ -419,7 +419,43 @@ function renderDashboard() {
     <div class="card"><h2>Due this month – send reminders</h2>${due.map(groupRow).join("") || `<div class="muted">No pending instalments for this month.</div>`}</div>
     ${ready.length ? `<div class="card"><h2>Ready to close (all months paid)</h2>${ready.map(r => { const p = pById.get(r.person_id); return `<div class="row"><div class="info">
       <div class="link" data-person="${p.id}">${esc(p.name)}</div>${rdLine(r, statusOf(r))}</div></div>`; }).join("")}</div>` : ""}
+    <div class="card" id="monthReport"></div>
     ${persons.length ? "" : `<div class="card">No customers yet. <button class="primary" data-add-person>Add your first customer</button></div>`}`;
+  renderMonthReport();
+}
+
+let reportMonth = null; // "YYYY-MM" or "all"
+function renderMonthReport() {
+  const el = $("monthReport"); if (!el) return;
+  const cur = ymd(todayDate()).slice(0, 7);
+  if (!reportMonth) reportMonth = cur;
+  const months = [...new Set([cur, ...payments.map(p => p.paid_on.slice(0, 7)), ...rds.filter(r => r.closed_on).map(r => r.closed_on.slice(0, 7))])].sort().reverse();
+  const inM = (d) => reportMonth === "all" || (d && d.startsWith(reportMonth));
+  const rById = new Map(rds.map(r => [r.id, r])), pById = new Map(persons.map(p => [p.id, p]));
+  const pays = payments.filter(pm => inM(pm.paid_on)).sort((a, b) => b.paid_on.localeCompare(a.paid_on));
+  const recv = pays.reduce((s, pm) => s + Number(pm.amount), 0);
+  const lateN = pays.filter(pm => { const r = rById.get(pm.rd_id); return r && parseYmd(pm.paid_on) > dueOf(r, pm.month); }).length;
+  const closed = rds.filter(r => r.closed_on && inM(r.closed_on)).sort((a, b) => b.closed_on.localeCompare(a.closed_on));
+  const sum = (k) => closed.reduce((s, r) => s + Number(r[k]), 0);
+  const label = reportMonth === "all" ? "All time" : fmtMonth(parseYmd(reportMonth + "-01"));
+  el.innerHTML = `
+    <div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">Monthly report</h2>
+      <select id="repMonth" style="width:auto">${months.map(m => `<option value="${m}"${m === reportMonth ? " selected" : ""}>${fmtMonth(parseYmd(m + "-01"))}</option>`).join("")}
+        <option value="all"${reportMonth === "all" ? " selected" : ""}>All time</option></select></div>
+    <div class="stats" style="margin:8px 0 0">
+      <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n" style="color:var(--green)">${rupee(recv)}</div><div class="l">Received · ${pays.length} payment${pays.length !== 1 ? "s" : ""}${lateN ? ` · ${lateN} late` : ""}</div></div>
+      <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("payout"))}</div><div class="l">Paid out · ${closed.length} RD${closed.length !== 1 ? "s" : ""} closed</div></div>
+      <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("principal"))}</div><div class="l">Principal returned</div></div>
+      <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("bonus"))}</div><div class="l">Bonus given</div></div>
+    </div>
+    <div class="actions left"><button class="small" data-toggle="repPays">Show payments (${pays.length})</button><button class="small" data-toggle="repClosed">Show closed RDs (${closed.length})</button></div>
+    <div id="repPays" class="hidden" style="margin-top:8px">${pays.length ? `<table><thead><tr><th>Paid on</th><th>Customer</th><th class="hide-sm">For month</th><th>Amount</th></tr></thead><tbody>${pays.map(pm => {
+      const r = rById.get(pm.rd_id), p = r && pById.get(r.person_id), late = r && parseYmd(pm.paid_on) > dueOf(r, pm.month);
+      return `<tr><td>${fmtDate(parseYmd(pm.paid_on))}</td><td><span class="link" data-rd="${r?.id}">${esc(p?.name || "")} – RD ${r?.rd_no}</span>${late ? ` <span class="badge" style="background:#fff0e0;color:#b9770e">Late</span>` : ""}</td><td class="hide-sm">${fmtMonth(parseYmd(pm.month))}</td><td>${rupee(pm.amount)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No payments in ${label}.</div>`}</div>
+    <div id="repClosed" class="hidden" style="margin-top:8px">${closed.length ? `<table><thead><tr><th>Closed on</th><th>Customer</th><th class="hide-sm">Principal</th><th class="hide-sm">Bonus</th><th>Payout</th></tr></thead><tbody>${closed.map(r => {
+      const p = pById.get(r.person_id);
+      return `<tr><td>${fmtDate(parseYmd(r.closed_on))}</td><td><span class="link" data-rd="${r.id}">${esc(p?.name || "")} – RD ${r.rd_no}</span></td><td class="hide-sm">${rupee(r.principal)}</td><td class="hide-sm">${rupee(r.bonus)}</td><td>${rupee(r.payout)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No RDs closed in ${label}.</div>`}</div>`;
+  $("repMonth").onchange = (e) => { reportMonth = e.target.value; renderMonthReport(); };
 }
 
 /* ===== Admin: customers list ===== */
@@ -738,7 +774,8 @@ document.addEventListener("click", async (e) => {
     await loadData();
   }
   else if (d.nav) go(d.nav);
-  else if (d.toggle) { const el = $(d.toggle); el.classList.toggle("hidden"); t.textContent = el.classList.contains("hidden") ? "Show all months" : "Hide months"; }
+  else if (d.toggle) { const el = $(d.toggle); el.classList.toggle("hidden"); if (!t.dataset.label) t.dataset.label = t.textContent;
+    t.textContent = el.classList.contains("hidden") ? t.dataset.label : t.dataset.label.replace(/^Show/, "Hide"); }
   else if (d.person) go("person", { person: d.person });
   else if (d.rd) go("rd", { rd: d.rd });
   else if (d.pay) openPayDlg(d.pay, d.month);

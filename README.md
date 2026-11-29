@@ -1,3 +1,14 @@
+# RD Payment Tracker
+
+Live app: https://bharateshgindi.github.io/rd-tracker/
+
+- **Admin** logs in with email + password: adds customers, RD 1 / RD 2 per customer, records payments, sends WhatsApp reminders, creates customer logins.
+- **Customers** log in with their mobile number + the password the admin gave them, and can only view their own RDs.
+
+Backend: Supabase project `rd-tracker` (Mumbai, free plan) with an edge function `customer-login`.
+
+---
+
 # RD Payment Tracker – Setup Guide (100% free)
 
 You need two free accounts: **Supabase** (login + database) and **Cloudflare** (hosting the page).

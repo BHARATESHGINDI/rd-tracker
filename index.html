@@ -18,6 +18,7 @@
   nav button.active { background:#fff; color:var(--blue); }
   main { max-width:960px; margin:0 auto; padding:16px; }
   button, .btn { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; text-decoration:none; color:var(--text); display:inline-block; }
+  button:disabled { opacity:.6; cursor:wait; }
   .primary { background:var(--blue); color:#fff; border-color:var(--blue); }
   .danger { background:var(--red); color:#fff; border-color:var(--red); }
   .wa { background:#25d366; color:#fff; border-color:#25d366; }
@@ -28,16 +29,19 @@
   .stat .n { font-size:24px; font-weight:700; }
   .stat .l { color:var(--muted); font-size:13px; }
   h2 { font-size:16px; margin:0 0 10px; }
+  h3 { font-size:15px; margin:0; }
   .row { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
-  .row:first-of-type { border-top:none; }
+  .card > .row:first-of-type, .card h2 + .row { border-top:none; }
   .row .info { flex:1; min-width:180px; }
-  .row .name { font-weight:600; cursor:pointer; }
+  .link { font-weight:600; cursor:pointer; color:var(--blue); }
   .muted { color:var(--muted); font-size:13px; }
-  .badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; font-weight:600; }
+  .rdline { font-size:13px; margin-top:3px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; font-weight:600; white-space:nowrap; }
   .b-over { background:#fdecea; color:var(--red); }
   .b-due { background:#fef5e7; color:var(--amber); }
   .b-ok { background:#e9f7ef; color:var(--green); }
   .b-done { background:#eaf0f7; color:var(--blue); }
+  .b-grey { background:#eef0f3; color:var(--muted); }
   input, select, textarea { font:inherit; padding:9px; border:1px solid var(--line); border-radius:8px; width:100%; background:#fff; }
   label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
@@ -47,31 +51,37 @@
   dialog { border:none; border-radius:14px; padding:18px; width:min(480px,94vw); box-shadow:0 10px 40px rgba(0,0,0,.25); }
   dialog::backdrop { background:rgba(0,0,0,.35); }
   .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
+  .left { justify-content:flex-start; }
   .toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
   .toolbar input { flex:1; min-width:180px; }
-  #login { max-width:360px; margin:60px auto; }
-  .err { color:var(--red); font-size:14px; margin-top:8px; }
+  #login { max-width:380px; margin:50px auto; }
+  .err { color:var(--red); font-size:14px; margin-top:8px; white-space:pre-line; }
+  .okmsg { background:#e9f7ef; color:var(--green); padding:10px; border-radius:8px; font-size:14px; }
   .hidden { display:none !important; }
-  @media (max-width:520px){ .grid2{ grid-template-columns:1fr; } th:nth-child(3), td:nth-child(3){ display:none; } }
+  .rdcard { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; margin-top:8px; }
+  .kv div:nth-child(odd) { color:var(--muted); }
+  @media (max-width:520px){ .grid2{ grid-template-columns:1fr; } .hide-sm{ display:none; } }
 </style>
 </head>
 <body>
 
 <header id="topbar" class="hidden">
-  <h1>RD Payment Tracker</h1>
-  <nav>
+  <h1 id="appTitle">RD Payment Tracker</h1>
+  <nav id="adminNav" class="hidden">
     <button data-nav="dashboard" class="active">Dashboard</button>
-    <button data-nav="customers">Customers</button>
+    <button data-nav="persons">Customers</button>
     <button data-nav="export">Export</button>
-    <button id="logoutBtn">Logout</button>
   </nav>
+  <nav><button id="logoutBtn">Logout</button></nav>
 </header>
 
 <main>
   <div id="login" class="card hidden">
-    <h2>Admin login</h2>
+    <h2>Login</h2>
     <form id="loginForm">
-      <label>Email</label><input type="email" id="loginEmail" required autocomplete="username">
+      <label>Mobile number (customers) or email (admin)</label>
+      <input id="loginId" required autocomplete="username" inputmode="email" placeholder="98XXXXXXXX">
       <label>Password</label><input type="password" id="loginPass" required autocomplete="current-password">
       <div class="actions"><button class="primary" type="submit">Login</button></div>
       <div id="loginErr" class="err"></div>
@@ -80,35 +90,44 @@
   <div id="view"></div>
 </main>
 
-<!-- Customer add/edit -->
-<dialog id="custDlg">
-  <form id="custForm" method="dialog">
-    <h2 id="custDlgTitle">Add customer</h2>
-    <input type="hidden" id="c_id">
-    <label>Full name *</label><input id="c_name" required>
+<!-- Person add/edit -->
+<dialog id="personDlg">
+  <form id="personForm">
+    <h2 id="personDlgTitle">Add customer</h2>
+    <input type="hidden" id="pe_id">
+    <label>Full name *</label><input id="pe_name" required>
+    <label>Mobile / WhatsApp number * (also their login ID)</label><input id="pe_phone" required inputmode="tel" placeholder="98XXXXXXXX">
+    <label>Notes</label><textarea id="pe_notes" rows="2"></textarea>
+    <div id="personErr" class="err"></div>
+    <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<!-- RD add/edit -->
+<dialog id="rdDlg">
+  <form id="rdForm">
+    <h2 id="rdDlgTitle">Add RD</h2>
+    <div id="rdWho" class="muted"></div>
+    <input type="hidden" id="r_id"><input type="hidden" id="r_pid">
     <div class="grid2">
-      <div><label>WhatsApp number *</label><input id="c_phone" required inputmode="tel" placeholder="98XXXXXXXX"></div>
-      <div><label>RD account number</label><input id="c_acc"></div>
-      <div><label>Monthly amount (₹) *</label><input id="c_amt" type="number" min="1" step="0.01" required></div>
-      <div><label>Due day of month *</label><input id="c_day" type="number" min="1" max="31" required placeholder="e.g. 5"></div>
-      <div><label>Start month (first instalment) *</label><input id="c_start" type="month" required></div>
-      <div><label>Total months *</label><input id="c_months" type="number" min="1" max="240" value="60" required></div>
+      <div><label>RD account number</label><input id="r_acc"></div>
+      <div><label>Monthly amount (₹) *</label><input id="r_amt" type="number" min="1" step="0.01" required></div>
+      <div><label>Due day of month *</label><input id="r_day" type="number" min="1" max="31" required placeholder="e.g. 5"></div>
+      <div><label>Start month (first instalment) *</label><input id="r_start" type="month" required></div>
+      <div><label>Total months *</label><input id="r_months" type="number" min="1" max="240" value="60" required></div>
     </div>
-    <label>Notes</label><textarea id="c_notes" rows="2"></textarea>
-    <div id="custErr" class="err"></div>
-    <div class="actions">
-      <button type="button" data-close>Cancel</button>
-      <button type="submit" class="primary">Save</button>
-    </div>
+    <label>Notes</label><textarea id="r_notes" rows="2"></textarea>
+    <div id="rdErr" class="err"></div>
+    <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save</button></div>
   </form>
 </dialog>
 
 <!-- Record payment -->
 <dialog id="payDlg">
-  <form id="payForm" method="dialog">
+  <form id="payForm">
     <h2>Record payment</h2>
     <div id="payWho" class="muted"></div>
-    <input type="hidden" id="p_cid">
+    <input type="hidden" id="p_rid">
     <label>Instalment month</label><select id="p_month"></select>
     <div class="grid2">
       <div><label>Amount (₹)</label><input id="p_amt" type="number" min="0" step="0.01" required></div>
@@ -116,20 +135,41 @@
     </div>
     <label>Note</label><input id="p_note" placeholder="optional">
     <div id="payErr" class="err"></div>
-    <div class="actions">
-      <button type="button" data-close>Cancel</button>
-      <button type="submit" class="primary">Save payment</button>
-    </div>
+    <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save payment</button></div>
   </form>
 </dialog>
 
+<!-- Customer login -->
+<dialog id="loginDlg">
+  <form id="loginSetForm">
+    <h2 id="loginDlgTitle">Create login</h2>
+    <div id="loginWho" class="muted"></div>
+    <input type="hidden" id="l_pid">
+    <label>Password for the customer (min 6 characters)</label>
+    <input id="l_pass" required minlength="6" autocomplete="new-password">
+    <div class="muted" style="margin-top:6px">A 6-digit PIN is suggested. You can change it.</div>
+    <div id="loginSetErr" class="err"></div>
+    <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary" id="l_btn">Save</button></div>
+  </form>
+  <div id="loginDone" class="hidden">
+    <h2>Login ready</h2>
+    <div class="okmsg" id="loginDoneMsg"></div>
+    <div class="kv" id="loginDoneKv"></div>
+    <div class="actions">
+      <a class="btn wa" id="loginShareWa" target="_blank" rel="noopener">Send details on WhatsApp</a>
+      <button type="button" data-close class="primary">Done</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
-/* ===================== SETTINGS - fill these in ===================== */
-const SUPABASE_URL = "https://oewgnemtrivsrcfnwdap.supabase.co";     // e.g. https://abcd1234.supabase.co
-const SUPABASE_KEY = "sb_publishable_hzh2dNpATTHrItrJ9Ax8ww_B_A66qMK"; // Publishable (or anon) key - safe to put here
-const DUE_SOON_DAYS = 3;                                // remind this many days before due date
-const AGENT_NAME = "";                                  // optional: your name, added to WhatsApp messages
-/* ==================================================================== */
+/* ===================== SETTINGS ===================== */
+const SUPABASE_URL = "https://oewgnemtrivsrcfnwdap.supabase.co";
+const SUPABASE_KEY = "sb_publishable_hzh2dNpATTHrItrJ9Ax8ww_B_A66qMK"; // publishable key - safe to be public
+const LOGIN_DOMAIN = "rd-tracker.local";  // customer login = <mobile>@rd-tracker.local (must match edge function)
+const DUE_SOON_DAYS = 3;
+const AGENT_NAME = "";                    // optional: your name, added to WhatsApp messages
+/* ==================================================== */
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -142,349 +182,452 @@ const fmtMonth = (d) => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 const rupee = (n) => "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const todayDate = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
 const DAY = 86400000;
+const APP_URL = location.origin + location.pathname;
 
-let sb = null;
-let customers = [];
-let payments = [];        // all payments
-let payByCust = new Map(); // customer_id -> Map(month -> payment)
-let currentView = "dashboard";
-let currentCustomerId = null;
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let role = null;            // "admin" | "customer"
+let persons = [], rds = [], payments = [];
+let payByRd = new Map();    // rd_id -> Map(month -> payment)
+let rdsByPerson = new Map();
+let view = "dashboard", curPerson = null, curRd = null;
+
+/* ---------- phone / login id ---------- */
+function cleanPhone(s) {
+  let d = String(s).replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return d;
+}
+const loginEmail = (phone) => `${cleanPhone(phone)}@${LOGIN_DOMAIN}`;
 
 /* ---------- RD calculations ---------- */
-function instalments(c) {
-  const s = parseYmd(c.start_date);
-  const list = [];
-  for (let k = 0; k < c.total_months; k++) {
+function instalments(r) {
+  const s = parseYmd(r.start_date), list = [];
+  for (let k = 0; k < r.total_months; k++) {
     const first = new Date(s.getFullYear(), s.getMonth() + k, 1);
     const dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    const due = new Date(first.getFullYear(), first.getMonth(), Math.min(c.due_day, dim));
-    list.push({ no: k + 1, month: ymd(first), first, due });
+    list.push({ no: k + 1, month: ymd(first), first, due: new Date(first.getFullYear(), first.getMonth(), Math.min(r.due_day, dim)) });
   }
   return list;
 }
-
-function statusOf(c) {
-  const paid = payByCust.get(c.id) || new Map();
-  const inst = instalments(c);
-  const today = todayDate();
+function statusOf(r) {
+  const paid = payByRd.get(r.id) || new Map();
+  const inst = instalments(r), today = todayDate();
   const unpaid = inst.filter(i => !paid.has(i.month));
-  const paidCount = inst.length - unpaid.length;
-  if (!unpaid.length) return { kind: "done", paidCount, total: inst.length, inst, paid };
+  const paidAmt = [...paid.values()].reduce((s, p) => s + Number(p.amount), 0);
+  const base = { inst, paid, paidCount: inst.length - unpaid.length, total: inst.length, paidAmt, unpaid, overdue: [] };
+  if (!unpaid.length) return { ...base, kind: "done" };
   const overdue = unpaid.filter(i => i.due < today);
   const next = unpaid[0];
   const daysLeft = Math.round((next.due - today) / DAY);
-  let kind = "ok";
-  if (overdue.length) kind = "over";
-  else if (daysLeft <= DUE_SOON_DAYS) kind = "due";
-  return { kind, next, overdue, daysLeft, paidCount, total: inst.length, inst, paid, unpaid };
+  const kind = overdue.length ? "over" : daysLeft <= DUE_SOON_DAYS ? "due" : "ok";
+  return { ...base, kind, next, overdue, daysLeft };
 }
-
+const RANK = { over: 3, due: 2, ok: 1, done: 0 };
+function worst(sts) { return sts.reduce((w, s) => (!w || RANK[s.kind] > RANK[w.kind]) ? s : w, null); }
 function badge(st) {
+  if (!st) return `<span class="badge b-grey">No RD</span>`;
   if (st.kind === "done") return `<span class="badge b-done">Completed</span>`;
   if (st.kind === "over") return `<span class="badge b-over">Overdue ${st.overdue.length} month${st.overdue.length > 1 ? "s" : ""}</span>`;
   if (st.kind === "due") return `<span class="badge b-due">${st.daysLeft === 0 ? "Due today" : `Due in ${st.daysLeft} day${st.daysLeft > 1 ? "s" : ""}`}</span>`;
   return `<span class="badge b-ok">Up to date</span>`;
 }
+const rdName = (r) => `RD ${r.rd_no}${r.account_no ? " (A/c " + r.account_no + ")" : ""}`;
+const maturity = (r) => { const s = parseYmd(r.start_date); return new Date(s.getFullYear(), s.getMonth() + r.total_months - 1, 1); };
 
 /* ---------- WhatsApp ---------- */
-function waNumber(phone) {
-  let d = String(phone).replace(/\D/g, "");
-  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
-  if (d.length === 10) d = "91" + d;
-  return d;
+function waLinkText(phone, text) {
+  let d = cleanPhone(phone); if (d.length === 10) d = "91" + d;
+  return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
 }
-function waMessage(c, st) {
-  const acc = c.account_no ? ` (A/c ${c.account_no})` : "";
-  const sign = AGENT_NAME ? `\n- ${AGENT_NAME}` : "";
-  if (st.kind === "over") {
-    const n = st.overdue.length;
-    const total = n * Number(c.monthly_amount);
-    return `Dear ${c.name}, your RD instalment${acc} of ${rupee(c.monthly_amount)} was due on ${fmtDate(st.overdue[0].due)}. ` +
-      (n > 1 ? `${n} instalments are pending, total ${rupee(total)}. ` : "") +
-      `Please pay at the earliest. Thank you.${sign}`;
-  }
-  return `Dear ${c.name}, your RD instalment${acc} of ${rupee(c.monthly_amount)} is due on ${fmtDate(st.next.due)}. Please pay on time. Thank you.${sign}`;
+function reminderText(p, items) {   // items: [{r, st}] with st.kind over/due
+  const lines = items.map(({ r, st }) => st.kind === "over"
+    ? `• ${rdName(r)}: ${rupee(r.monthly_amount)}/month, ${st.overdue.length} pending since ${fmtDate(st.overdue[0].due)} (total ${rupee(st.overdue.length * r.monthly_amount)})`
+    : `• ${rdName(r)}: ${rupee(r.monthly_amount)} due on ${fmtDate(st.next.due)}`);
+  return `Dear ${p.name}, reminder for your RD instalment${items.length > 1 ? "s" : ""}:\n${lines.join("\n")}\nPlease pay on time. Thank you.` +
+    (AGENT_NAME ? `\n- ${AGENT_NAME}` : "") + `\nView your RDs: ${APP_URL}`;
 }
-function waLink(c, st) {
-  return `https://wa.me/${waNumber(c.phone)}?text=${encodeURIComponent(waMessage(c, st))}`;
+function dueItems(p) {
+  return (rdsByPerson.get(p.id) || []).map(r => ({ r, st: statusOf(r) })).filter(x => x.st.kind === "over" || x.st.kind === "due");
 }
 
 /* ---------- Data ---------- */
 async function fetchAll(table, order) {
-  const out = []; const size = 1000;
-  for (let from = 0; ; from += size) {
-    const { data, error } = await sb.from(table).select("*").order(order).range(from, from + size - 1);
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from(table).select("*").order(order).range(from, from + 999);
     if (error) throw error;
     out.push(...data);
-    if (data.length < size) break;
+    if (data.length < 1000) break;
   }
   return out;
 }
 async function loadData() {
   $("view").innerHTML = `<div class="card muted">Loading…</div>`;
   try {
-    [customers, payments] = await Promise.all([fetchAll("customers", "name"), fetchAll("payments", "month")]);
-  } catch (e) {
-    $("view").innerHTML = `<div class="card err">Could not load data: ${esc(e.message)}</div>`;
-    return;
-  }
-  payByCust = new Map();
-  for (const p of payments) {
-    if (!payByCust.has(p.customer_id)) payByCust.set(p.customer_id, new Map());
-    payByCust.get(p.customer_id).set(p.month, p);
-  }
+    [persons, rds, payments] = await Promise.all([fetchAll("persons", "name"), fetchAll("rds", "rd_no"), fetchAll("rd_payments", "month")]);
+  } catch (e) { $("view").innerHTML = `<div class="card err">Could not load data: ${esc(e.message)}</div>`; return; }
+  payByRd = new Map(); rdsByPerson = new Map();
+  for (const p of payments) { if (!payByRd.has(p.rd_id)) payByRd.set(p.rd_id, new Map()); payByRd.get(p.rd_id).set(p.month, p); }
+  for (const r of rds) { if (!rdsByPerson.has(r.person_id)) rdsByPerson.set(r.person_id, []); rdsByPerson.get(r.person_id).push(r); }
   render();
 }
 
-/* ---------- Views ---------- */
-function setNav(v) {
-  currentView = v;
-  document.querySelectorAll("nav [data-nav]").forEach(b => b.classList.toggle("active", b.dataset.nav === v || (v === "customer" && b.dataset.nav === "customers")));
+/* ---------- Rendering ---------- */
+function go(v, opts = {}) {
+  view = v;
+  if ("person" in opts) curPerson = opts.person;
+  if ("rd" in opts) curRd = opts.rd;
+  document.querySelectorAll("#adminNav [data-nav]").forEach(b => b.classList.toggle("active",
+    b.dataset.nav === v || ((v === "person" || v === "rd") && b.dataset.nav === "persons")));
   render();
 }
 function render() {
-  if (currentView === "dashboard") renderDashboard();
-  else if (currentView === "customers") renderCustomers();
-  else if (currentView === "customer") renderCustomer(currentCustomerId);
-  else if (currentView === "export") renderExport();
+  if (role === "customer") renderCustomerHome();
+  else if (view === "dashboard") renderDashboard();
+  else if (view === "persons") renderPersons();
+  else if (view === "person") renderPerson(curPerson);
+  else if (view === "rd") renderRd(curRd);
+  else if (view === "export") renderExport();
   window.scrollTo(0, 0);
 }
 
-function custRow(c, st, opts = {}) {
-  const dueTxt = st.kind === "done" ? `All ${st.total} paid`
-    : st.kind === "over" ? `Due ${fmtDate(st.overdue[0].due)}`
-    : `Next due ${fmtDate(st.next.due)}`;
-  const showWa = st.kind === "over" || st.kind === "due" || opts.alwaysWa;
-  return `<div class="row">
-    <div class="info">
-      <div class="name" data-open="${c.id}">${esc(c.name)}</div>
-      <div class="muted">${c.account_no ? "A/c " + esc(c.account_no) + " · " : ""}${rupee(c.monthly_amount)}/month · ${dueTxt} · ${st.paidCount}/${st.total} paid</div>
-    </div>
-    ${badge(st)}
-    ${showWa && st.kind !== "done" ? `<a class="btn wa small" target="_blank" rel="noopener" href="${waLink(c, st)}">WhatsApp</a>` : ""}
-    ${st.kind !== "done" ? `<button class="small" data-pay="${c.id}">Mark paid</button>` : ""}
-  </div>`;
+function instalmentTable(r, st, adminMode) {
+  const today = todayDate();
+  const rows = st.inst.map(i => {
+    const p = st.paid.get(i.month);
+    let status, action = "";
+    if (p) {
+      status = `<span class="badge b-ok">Paid</span> <span class="muted">${fmtDate(parseYmd(p.paid_on))} · ${rupee(p.amount)}${p.note ? " · " + esc(p.note) : ""}</span>`;
+      if (adminMode) action = `<button class="small" data-undo="${p.id}">Undo</button>`;
+    } else {
+      const d = Math.round((i.due - today) / DAY);
+      status = i.due < today ? `<span class="badge b-over">Pending</span>` : d <= DUE_SOON_DAYS ? `<span class="badge b-due">Due soon</span>` : `<span class="muted">Upcoming</span>`;
+      if (adminMode && i.due - today <= 31 * DAY) action = `<button class="small" data-pay="${r.id}" data-month="${i.month}">Mark paid</button>`;
+    }
+    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td>${status}</td>${adminMode ? `<td>${action}</td>` : ""}</tr>`;
+  }).join("");
+  return `<table><thead><tr><th>#</th><th>Month</th><th class="hide-sm">Due date</th><th>Status</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-function renderDashboard() {
-  const today = todayDate();
-  const monthKey = ymd(today).slice(0, 7);
-  const sts = customers.map(c => ({ c, st: statusOf(c) }));
-  const over = sts.filter(x => x.st.kind === "over").sort((a, b) => a.st.overdue[0].due - b.st.overdue[0].due);
-  const due = sts.filter(x => x.st.kind === "due").sort((a, b) => a.st.next.due - b.st.next.due);
-  const collected = payments.filter(p => p.paid_on.startsWith(monthKey)).reduce((s, p) => s + Number(p.amount), 0);
-  const active = sts.filter(x => x.st.kind !== "done").length;
-  const pendingAmt = over.reduce((s, x) => s + x.st.overdue.length * Number(x.c.monthly_amount), 0);
+/* ===== Customer view ===== */
+function renderCustomerHome() {
+  const me = persons[0];
+  if (!me) { $("view").innerHTML = `<div class="card">No RD details found for your login. Please contact your agent.</div>`; return; }
+  const list = rdsByPerson.get(me.id) || [];
+  const sts = list.map(r => ({ r, st: statusOf(r) }));
+  const totalPaid = sts.reduce((s, x) => s + x.st.paidAmt, 0);
+  $("view").innerHTML = `
+    <div class="card"><h2 style="margin:0">Hello, ${esc(me.name)}</h2>
+      <div class="muted">${list.length} RD${list.length !== 1 ? "s" : ""} · Total paid ${rupee(totalPaid)}</div></div>
+    ${sts.map(({ r, st }) => `
+      <div class="card">
+        <div class="row" style="border:none;padding-top:0">
+          <div class="info"><h3>${esc(rdName(r))}</h3>
+            <div class="muted">${rupee(r.monthly_amount)}/month · due on day ${r.due_day}</div></div>
+          ${badge(st)}
+        </div>
+        <div class="kv">
+          <div>Started</div><div>${fmtMonth(parseYmd(r.start_date))}</div>
+          <div>Last instalment</div><div>${fmtMonth(maturity(r))}</div>
+          <div>Paid</div><div>${st.paidCount} of ${st.total} months · ${rupee(st.paidAmt)}</div>
+          ${st.kind === "over" ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(st.overdue.length * r.monthly_amount)}</div>` : ""}
+          ${st.next ? `<div>Next due</div><div>${fmtDate(st.next.due)}</div>` : ""}
+        </div>
+        <div class="actions left"><button class="small" data-toggle="t_${r.id}">Show all months</button></div>
+        <div id="t_${r.id}" class="hidden" style="margin-top:8px">${instalmentTable(r, st, false)}</div>
+      </div>`).join("") || `<div class="card muted">No RDs yet.</div>`}`;
+}
 
+/* ===== Admin: dashboard ===== */
+function rdLine(r, st, withPay = true) {
+  const txt = st.kind === "over" ? `${st.overdue.length} pending since ${fmtDate(st.overdue[0].due)} · ${rupee(st.overdue.length * r.monthly_amount)}`
+    : st.kind === "done" ? "Completed" : `${rupee(r.monthly_amount)} due ${fmtDate(st.next.due)}`;
+  return `<div class="rdline"><b>RD ${r.rd_no}</b> ${badge(st)} <span class="muted">${txt}</span>
+    ${withPay && st.kind !== "done" ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}</div>`;
+}
+function renderDashboard() {
+  const today = todayDate(), monthKey = ymd(today).slice(0, 7);
+  const groups = persons.map(p => ({ p, items: dueItems(p) })).filter(g => g.items.length);
+  const over = groups.filter(g => g.items.some(x => x.st.kind === "over"));
+  const due = groups.filter(g => !g.items.some(x => x.st.kind === "over"));
+  const collected = payments.filter(p => p.paid_on.startsWith(monthKey)).reduce((s, p) => s + Number(p.amount), 0);
+  const activeRds = rds.filter(r => statusOf(r).kind !== "done").length;
+  const pendingAmt = rds.reduce((s, r) => { const st = statusOf(r); return s + st.overdue.length * r.monthly_amount; }, 0);
+  const groupRow = ({ p, items }) => `<div class="row"><div class="info">
+      <div class="link" data-person="${p.id}">${esc(p.name)}</div><div class="muted">📱 ${esc(p.phone)}</div>
+      ${items.map(x => rdLine(x.r, x.st)).join("")}</div>
+      <a class="btn wa small" target="_blank" rel="noopener" href="${waLinkText(p.phone, reminderText(p, items))}">WhatsApp</a></div>`;
   $("view").innerHTML = `
     <div class="stats">
-      <div class="stat"><div class="n">${active}</div><div class="l">Active RD customers</div></div>
+      <div class="stat"><div class="n">${persons.length}</div><div class="l">Customers · ${activeRds} active RDs</div></div>
       <div class="stat"><div class="n">${rupee(collected)}</div><div class="l">Collected in ${MONTHS[today.getMonth()]}</div></div>
       <div class="stat"><div class="n" style="color:var(--red)">${over.length}</div><div class="l">Overdue · ${rupee(pendingAmt)}</div></div>
       <div class="stat"><div class="n" style="color:var(--amber)">${due.length}</div><div class="l">Due in next ${DUE_SOON_DAYS} days</div></div>
     </div>
-    <div class="card"><h2>Overdue</h2>${over.length ? over.map(x => custRow(x.c, x.st)).join("") : `<div class="muted">No overdue payments.</div>`}</div>
-    <div class="card"><h2>Due soon – send reminders</h2>${due.length ? due.map(x => custRow(x.c, x.st)).join("") : `<div class="muted">Nothing due in the next ${DUE_SOON_DAYS} days.</div>`}</div>
-    ${customers.length ? "" : `<div class="card">No customers yet. <button class="primary" data-add>Add your first customer</button></div>`}
-  `;
+    <div class="card"><h2>Overdue</h2>${over.map(groupRow).join("") || `<div class="muted">No overdue payments.</div>`}</div>
+    <div class="card"><h2>Due soon – send reminders</h2>${due.map(groupRow).join("") || `<div class="muted">Nothing due in the next ${DUE_SOON_DAYS} days.</div>`}</div>
+    ${persons.length ? "" : `<div class="card">No customers yet. <button class="primary" data-add-person>Add your first customer</button></div>`}`;
 }
 
-function renderCustomers() {
+/* ===== Admin: customers list ===== */
+function renderPersons() {
   $("view").innerHTML = `
-    <div class="toolbar">
-      <input id="search" placeholder="Search name, phone or account no…">
-      <button class="primary" data-add>+ Add customer</button>
-    </div>
-    <div class="card" id="custList"></div>`;
+    <div class="toolbar"><input id="search" placeholder="Search name, mobile or RD account no…">
+      <button class="primary" data-add-person>+ Add customer</button></div>
+    <div class="card" id="plist"></div>`;
   const draw = () => {
     const q = $("search").value.trim().toLowerCase();
-    const list = customers.filter(c => !q || [c.name, c.phone, c.account_no].some(v => String(v || "").toLowerCase().includes(q)));
-    $("custList").innerHTML = list.length ? list.map(c => custRow(c, statusOf(c), { alwaysWa: true })).join("")
-      : `<div class="muted">${customers.length ? "No match." : "No customers yet."}</div>`;
+    const list = persons.filter(p => !q || p.name.toLowerCase().includes(q) || p.phone.includes(q) ||
+      (rdsByPerson.get(p.id) || []).some(r => String(r.account_no || "").toLowerCase().includes(q)));
+    $("plist").innerHTML = list.map(p => {
+      const prds = rdsByPerson.get(p.id) || [];
+      const st = worst(prds.map(statusOf));
+      return `<div class="row"><div class="info">
+          <div class="link" data-person="${p.id}">${esc(p.name)}</div>
+          <div class="muted">📱 ${esc(p.phone)} · ${prds.length} RD${prds.length !== 1 ? "s" : ""} · ${p.user_id ? "🔑 Login active" : "No login"}</div></div>
+        ${badge(st)}</div>`;
+    }).join("") || `<div class="muted">${persons.length ? "No match." : "No customers yet."}</div>`;
   };
-  $("search").addEventListener("input", draw);
-  draw();
+  $("search").addEventListener("input", draw); draw();
 }
 
-function renderCustomer(id) {
-  const c = customers.find(x => x.id === id);
-  if (!c) { setNav("customers"); return; }
-  const st = statusOf(c);
-  const today = todayDate();
-  const totalPaid = [...st.paid.values()].reduce((s, p) => s + Number(p.amount), 0);
-  const rows = st.inst.map(i => {
-    const p = st.paid.get(i.month);
-    let status, action;
-    if (p) {
-      status = `<span class="badge b-ok">Paid</span> <span class="muted">${fmtDate(parseYmd(p.paid_on))} · ${rupee(p.amount)}${p.note ? " · " + esc(p.note) : ""}</span>`;
-      action = `<button class="small" data-undo="${p.id}">Undo</button>`;
-    } else {
-      const d = Math.round((i.due - today) / DAY);
-      status = i.due < today ? `<span class="badge b-over">Overdue</span>`
-        : d <= DUE_SOON_DAYS ? `<span class="badge b-due">Due soon</span>` : `<span class="muted">Upcoming</span>`;
-      action = i.due - today <= 31 * DAY ? `<button class="small" data-pay="${c.id}" data-month="${i.month}">Mark paid</button>` : "";
-    }
-    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td>${fmtDate(i.due)}</td><td>${status}</td><td>${action}</td></tr>`;
-  }).join("");
-
+/* ===== Admin: person page ===== */
+function renderPerson(id) {
+  const p = persons.find(x => x.id === id);
+  if (!p) return go("persons");
+  const prds = rdsByPerson.get(p.id) || [];
+  const items = dueItems(p);
   $("view").innerHTML = `
-    <div class="toolbar"><button data-nav-back>← Customers</button></div>
+    <div class="toolbar"><button data-nav="persons">← Customers</button></div>
     <div class="card">
-      <div class="row" style="border:none">
-        <div class="info">
-          <h2 style="margin:0">${esc(c.name)}</h2>
-          <div class="muted">📱 ${esc(c.phone)}${c.account_no ? " · A/c " + esc(c.account_no) : ""}</div>
-          <div class="muted">${rupee(c.monthly_amount)}/month · due on day ${c.due_day} · ${c.total_months} months from ${fmtMonth(parseYmd(c.start_date))}</div>
-          <div class="muted">Paid ${st.paidCount}/${st.total} · Total received ${rupee(totalPaid)}</div>
-          ${c.notes ? `<div class="muted">📝 ${esc(c.notes)}</div>` : ""}
-        </div>
-        ${badge(st)}
-      </div>
-      <div class="actions" style="justify-content:flex-start">
-        ${st.kind !== "done" ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLink(c, st)}">Send WhatsApp reminder</a>` : ""}
-        <button data-edit="${c.id}">Edit</button>
-        <button class="danger" data-del="${c.id}">Delete</button>
+      <h2 style="margin:0">${esc(p.name)}</h2>
+      <div class="muted">📱 ${esc(p.phone)}${p.notes ? " · 📝 " + esc(p.notes) : ""}</div>
+      <div class="actions left">
+        ${items.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLinkText(p.phone, reminderText(p, items))}">Send WhatsApp reminder</a>` : ""}
+        <button data-edit-person="${p.id}">Edit</button>
+        <button class="danger" data-del-person="${p.id}">Delete customer</button>
       </div>
     </div>
     <div class="card">
-      <h2>Instalments</h2>
-      <table><thead><tr><th>#</th><th>Month</th><th>Due date</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <h2>Customer login</h2>
+      ${p.user_id
+        ? `<div>🔑 Login active · Login ID: <b>${esc(p.phone)}</b></div>
+           <div class="actions left"><button data-login="${p.id}">Reset password</button><button data-login-remove="${p.id}">Remove login</button></div>`
+        : `<div class="muted">No login yet. Create one so ${esc(p.name)} can see their RDs using mobile number ${esc(p.phone)}.</div>
+           <div class="actions left"><button class="primary" data-login="${p.id}">Create login</button></div>`}
+    </div>
+    <div class="card">
+      <div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">RDs (${prds.length})</h2>
+        <button class="primary small" data-add-rd="${p.id}">+ Add RD</button></div>
+      ${prds.map(r => { const st = statusOf(r); return `
+        <div class="rdcard"><div class="row" style="border:none;padding:0">
+          <div class="info"><div class="link" data-rd="${r.id}">${esc(rdName(r))}</div>
+            <div class="muted">${rupee(r.monthly_amount)}/month · day ${r.due_day} · ${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} · paid ${st.paidCount}/${st.total} (${rupee(st.paidAmt)})</div></div>
+          ${badge(st)}
+          ${st.kind !== "done" ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}
+          <button class="small" data-rd="${r.id}">Open</button>
+        </div></div>`; }).join("") || `<div class="muted">No RDs yet. Click “+ Add RD”.</div>`}
     </div>`;
 }
 
-function renderExport() {
+/* ===== Admin: RD page ===== */
+function renderRd(id) {
+  const r = rds.find(x => x.id === id);
+  if (!r) return go("persons");
+  const p = persons.find(x => x.id === r.person_id);
+  const st = statusOf(r);
   $("view").innerHTML = `
+    <div class="toolbar"><button data-person="${p.id}">← ${esc(p.name)}</button></div>
     <div class="card">
-      <h2>Export to Excel</h2>
-      <p class="muted">Downloads CSV files that open directly in Excel. Keep a copy every month as a backup.</p>
-      <div class="actions" style="justify-content:flex-start">
-        <button class="primary" id="expCust">Customers summary</button>
-        <button class="primary" id="expPay">All payments</button>
+      <div class="row" style="border:none;padding-top:0"><div class="info">
+        <h2 style="margin:0">${esc(p.name)} – ${esc(rdName(r))}</h2>
+        <div class="muted">${rupee(r.monthly_amount)}/month · due on day ${r.due_day} · ${r.total_months} months (${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))})</div>
+        <div class="muted">Paid ${st.paidCount}/${st.total} · Total received ${rupee(st.paidAmt)}${r.notes ? " · 📝 " + esc(r.notes) : ""}</div>
+      </div>${badge(st)}</div>
+      <div class="actions left">
+        <button data-edit-rd="${r.id}">Edit RD</button>
+        <button class="danger" data-del-rd="${r.id}">Delete RD</button>
       </div>
-    </div>`;
-  $("expCust").onclick = () => {
-    const rows = [["Name","Phone","RD Account","Monthly Amount","Due Day","Start Month","Total Months","Paid Months","Overdue Months","Total Received","Status","Next Due","Notes"]];
-    for (const c of customers) {
-      const st = statusOf(c);
-      const recv = [...st.paid.values()].reduce((s, p) => s + Number(p.amount), 0);
-      rows.push([c.name, c.phone, c.account_no || "", c.monthly_amount, c.due_day, c.start_date.slice(0, 7), c.total_months,
-        st.paidCount, st.overdue ? st.overdue.length : 0, recv,
-        {done:"Completed", over:"Overdue", due:"Due soon", ok:"Up to date"}[st.kind],
-        st.next ? ymd(st.next.due) : "", c.notes || ""]);
+    </div>
+    <div class="card"><h2>Instalments</h2>${instalmentTable(r, st, true)}</div>`;
+}
+
+/* ===== Admin: export ===== */
+function renderExport() {
+  $("view").innerHTML = `<div class="card"><h2>Export to Excel</h2>
+    <p class="muted">Downloads CSV files that open in Excel. Keep a copy every month as a backup.</p>
+    <div class="actions left"><button class="primary" id="expRd">All RDs summary</button><button class="primary" id="expPay">All payments</button></div></div>`;
+  const pById = new Map(persons.map(p => [p.id, p]));
+  $("expRd").onclick = () => {
+    const rows = [["Name","Mobile","RD","RD Account","Monthly Amount","Due Day","Start Month","Total Months","Paid Months","Pending Months","Total Received","Status","Next Due","Login"]];
+    for (const r of rds) {
+      const p = pById.get(r.person_id), st = statusOf(r);
+      rows.push([p.name, p.phone, "RD " + r.rd_no, r.account_no || "", r.monthly_amount, r.due_day, r.start_date.slice(0, 7), r.total_months,
+        st.paidCount, st.overdue.length, st.paidAmt, {done:"Completed",over:"Overdue",due:"Due soon",ok:"Up to date"}[st.kind],
+        st.next ? ymd(st.next.due) : "", p.user_id ? "Yes" : "No"]);
     }
-    downloadCsv(rows, `rd-customers-${ymd(todayDate())}.csv`);
+    downloadCsv(rows, `rd-summary-${ymd(todayDate())}.csv`);
   };
   $("expPay").onclick = () => {
-    const byId = new Map(customers.map(c => [c.id, c]));
-    const rows = [["Name","RD Account","Instalment Month","Amount","Paid On","Note"]];
-    for (const p of payments) {
-      const c = byId.get(p.customer_id);
-      rows.push([c ? c.name : "", c ? c.account_no || "" : "", p.month.slice(0, 7), p.amount, p.paid_on, p.note || ""]);
+    const rById = new Map(rds.map(r => [r.id, r]));
+    const rows = [["Name","Mobile","RD","RD Account","Instalment Month","Amount","Paid On","Note"]];
+    for (const pm of payments) {
+      const r = rById.get(pm.rd_id), p = r && pById.get(r.person_id);
+      rows.push([p?.name || "", p?.phone || "", r ? "RD " + r.rd_no : "", r?.account_no || "", pm.month.slice(0, 7), pm.amount, pm.paid_on, pm.note || ""]);
     }
     downloadCsv(rows, `rd-payments-${ymd(todayDate())}.csv`);
   };
 }
-
 function downloadCsv(rows, name) {
   const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
-  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 /* ---------- Dialogs ---------- */
-function openCustomerDialog(c) {
-  $("custDlgTitle").textContent = c ? "Edit customer" : "Add customer";
-  $("c_id").value = c ? c.id : "";
-  $("c_name").value = c ? c.name : "";
-  $("c_phone").value = c ? c.phone : "";
-  $("c_acc").value = c ? c.account_no || "" : "";
-  $("c_amt").value = c ? c.monthly_amount : "";
-  $("c_day").value = c ? c.due_day : "";
-  $("c_start").value = c ? c.start_date.slice(0, 7) : ymd(todayDate()).slice(0, 7);
-  $("c_months").value = c ? c.total_months : 60;
-  $("c_notes").value = c ? c.notes || "" : "";
-  $("custErr").textContent = "";
-  $("custDlg").showModal();
+function openPersonDlg(p) {
+  $("personDlgTitle").textContent = p ? "Edit customer" : "Add customer";
+  $("pe_id").value = p?.id || ""; $("pe_name").value = p?.name || ""; $("pe_phone").value = p?.phone || ""; $("pe_notes").value = p?.notes || "";
+  $("personErr").textContent = ""; $("personDlg").showModal();
 }
-
-$("custForm").addEventListener("submit", async (e) => {
+$("personForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const id = $("c_id").value;
-  const rec = {
-    name: $("c_name").value.trim(),
-    phone: $("c_phone").value.trim(),
-    account_no: $("c_acc").value.trim() || null,
-    monthly_amount: Number($("c_amt").value),
-    due_day: Number($("c_day").value),
-    start_date: $("c_start").value + "-01",
-    total_months: Number($("c_months").value),
-    notes: $("c_notes").value.trim() || null,
-  };
-  if (waNumber(rec.phone).length < 11) { $("custErr").textContent = "Enter a valid 10-digit mobile number."; return; }
-  const q = id ? sb.from("customers").update(rec).eq("id", id) : sb.from("customers").insert(rec);
-  const { error } = await q;
-  if (error) { $("custErr").textContent = error.message; return; }
-  $("custDlg").close();
+  const id = $("pe_id").value, phone = cleanPhone($("pe_phone").value);
+  if (!/^[0-9]{10}$/.test(phone)) { $("personErr").textContent = "Enter a valid 10-digit mobile number."; return; }
+  const old = persons.find(x => x.id === id);
+  if (old?.user_id && old.phone !== phone) { $("personErr").textContent = "This customer has a login. Remove the login first, then change the number, then create the login again."; return; }
+  const rec = { name: $("pe_name").value.trim(), phone, notes: $("pe_notes").value.trim() || null };
+  const { data, error } = id ? await sb.from("persons").update(rec).eq("id", id).select().single()
+                             : await sb.from("persons").insert(rec).select().single();
+  if (error) { $("personErr").textContent = error.code === "23505" ? "A customer with this mobile number already exists. Open them and use “+ Add RD” instead." : error.message; return; }
+  $("personDlg").close();
+  curPerson = data.id; view = "person";
   await loadData();
+  if (!id) openRdDlg(null, data.id);   // new customer -> add their first RD
 });
 
-function openPayDialog(cid, month) {
-  const c = customers.find(x => x.id === cid);
-  const st = statusOf(c);
-  if (st.kind === "done") return;
-  const today = todayDate();
-  const choices = st.unpaid.filter(i => i.due - today <= 31 * DAY);
-  $("payWho").textContent = `${c.name}${c.account_no ? " · A/c " + c.account_no : ""}`;
-  $("p_cid").value = cid;
-  $("p_month").innerHTML = choices.map(i => `<option value="${i.month}">${fmtMonth(i.first)} (due ${fmtDate(i.due)})</option>`).join("");
-  $("p_month").value = month && choices.some(i => i.month === month) ? month : choices[0]?.month;
-  $("p_amt").value = c.monthly_amount;
-  $("p_date").value = ymd(today);
-  $("p_note").value = "";
-  $("payErr").textContent = "";
-  $("payDlg").showModal();
+function openRdDlg(r, personId) {
+  const pid = r?.person_id || personId, p = persons.find(x => x.id === pid);
+  const next = Math.max(0, ...(rdsByPerson.get(pid) || []).map(x => x.rd_no)) + 1;
+  $("rdDlgTitle").textContent = r ? `Edit RD ${r.rd_no}` : `Add RD ${next}`;
+  $("rdWho").textContent = p ? `${p.name} · ${p.phone}` : "";
+  $("r_id").value = r?.id || ""; $("r_pid").value = pid;
+  $("r_acc").value = r?.account_no || ""; $("r_amt").value = r?.monthly_amount || "";
+  $("r_day").value = r?.due_day || ""; $("r_start").value = (r?.start_date || ymd(todayDate())).slice(0, 7);
+  $("r_months").value = r?.total_months || 60; $("r_notes").value = r?.notes || "";
+  $("rdErr").textContent = ""; $("rdDlg").showModal();
 }
+$("rdForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = $("r_id").value, pid = $("r_pid").value;
+  const rec = { account_no: $("r_acc").value.trim() || null, monthly_amount: Number($("r_amt").value), due_day: Number($("r_day").value),
+    start_date: $("r_start").value + "-01", total_months: Number($("r_months").value), notes: $("r_notes").value.trim() || null };
+  let error;
+  if (id) ({ error } = await sb.from("rds").update(rec).eq("id", id));
+  else {
+    rec.person_id = pid;
+    rec.rd_no = Math.max(0, ...(rdsByPerson.get(pid) || []).map(x => x.rd_no)) + 1;
+    ({ error } = await sb.from("rds").insert(rec));
+  }
+  if (error) { $("rdErr").textContent = error.message; return; }
+  $("rdDlg").close(); await loadData();
+});
 
+function openPayDlg(rid, month) {
+  const r = rds.find(x => x.id === rid), p = persons.find(x => x.id === r.person_id), st = statusOf(r);
+  if (st.kind === "done") return;
+  const today = todayDate(), choices = st.unpaid.filter(i => i.due - today <= 31 * DAY);
+  if (!choices.length) { alert("No instalment due yet for this RD."); return; }
+  $("payWho").textContent = `${p.name} · ${rdName(r)}`;
+  $("p_rid").value = rid;
+  $("p_month").innerHTML = choices.map(i => `<option value="${i.month}">${fmtMonth(i.first)} (due ${fmtDate(i.due)})</option>`).join("");
+  $("p_month").value = month && choices.some(i => i.month === month) ? month : choices[0].month;
+  $("p_amt").value = r.monthly_amount; $("p_date").value = ymd(today); $("p_note").value = "";
+  $("payErr").textContent = ""; $("payDlg").showModal();
+}
 $("payForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const rec = {
-    customer_id: $("p_cid").value,
-    month: $("p_month").value,
-    amount: Number($("p_amt").value),
-    paid_on: $("p_date").value,
-    note: $("p_note").value.trim() || null,
-  };
-  if (!rec.month) { $("payErr").textContent = "No instalment selected."; return; }
-  const { error } = await sb.from("payments").insert(rec);
+  const rec = { rd_id: $("p_rid").value, month: $("p_month").value, amount: Number($("p_amt").value), paid_on: $("p_date").value, note: $("p_note").value.trim() || null };
+  const { error } = await sb.from("rd_payments").insert(rec);
   if (error) { $("payErr").textContent = error.message; return; }
-  $("payDlg").close();
-  await loadData();
+  $("payDlg").close(); await loadData();
+});
+
+async function callLoginFn(body) {
+  const { data, error } = await sb.functions.invoke("customer-login", { body });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context.json(); if (j?.error) msg = j.error; } catch {}
+    throw new Error(msg);
+  }
+  return data;
+}
+function openLoginDlg(pid) {
+  const p = persons.find(x => x.id === pid);
+  $("loginDlgTitle").textContent = p.user_id ? "Reset password" : "Create login";
+  $("loginWho").textContent = `${p.name} · Login ID: ${p.phone}`;
+  $("l_pid").value = pid;
+  $("l_pass").value = String(Math.floor(100000 + Math.random() * 900000));
+  $("loginSetErr").textContent = "";
+  $("loginSetForm").classList.remove("hidden"); $("loginDone").classList.add("hidden");
+  $("loginDlg").showModal();
+}
+$("loginSetForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pid = $("l_pid").value, pass = $("l_pass").value, p = persons.find(x => x.id === pid);
+  $("l_btn").disabled = true; $("loginSetErr").textContent = "";
+  try {
+    const res = await callLoginFn({ action: "set_password", person_id: pid, password: pass });
+    $("loginDoneMsg").textContent = res.message || "Saved";
+    $("loginDoneKv").innerHTML = `<div>Website</div><div>${esc(APP_URL)}</div><div>Login ID</div><div>${esc(p.phone)}</div><div>Password</div><div>${esc(pass)}</div>`;
+    $("loginShareWa").href = waLinkText(p.phone, `Dear ${p.name}, you can now check your RD details online.\nWebsite: ${APP_URL}\nLogin ID: ${p.phone}\nPassword: ${pass}\nPlease keep this password private.`);
+    $("loginSetForm").classList.add("hidden"); $("loginDone").classList.remove("hidden");
+    loadData();
+  } catch (err) { $("loginSetErr").textContent = err.message; }
+  finally { $("l_btn").disabled = false; }
 });
 
 document.querySelectorAll("dialog [data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
 
-/* ---------- Click handling ---------- */
+/* ---------- Clicks ---------- */
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-nav],[data-open],[data-pay],[data-add],[data-edit],[data-del],[data-undo],[data-nav-back]");
+  const t = e.target.closest("[data-nav],[data-person],[data-rd],[data-pay],[data-add-person],[data-edit-person],[data-del-person],[data-add-rd],[data-edit-rd],[data-del-rd],[data-undo],[data-login],[data-login-remove],[data-toggle]");
   if (!t) return;
-  if (t.dataset.nav) setNav(t.dataset.nav);
-  else if ("navBack" in t.dataset) setNav("customers");
-  else if (t.dataset.open) { currentCustomerId = t.dataset.open; setNav("customer"); }
-  else if (t.dataset.pay) openPayDialog(t.dataset.pay, t.dataset.month);
-  else if ("add" in t.dataset) openCustomerDialog(null);
-  else if (t.dataset.edit) openCustomerDialog(customers.find(c => c.id === t.dataset.edit));
-  else if (t.dataset.del) {
-    const c = customers.find(x => x.id === t.dataset.del);
-    if (!confirm(`Delete ${c.name} and ALL their payment records? This cannot be undone.`)) return;
-    const { error } = await sb.from("customers").delete().eq("id", c.id);
-    if (error) return alert(error.message);
-    currentView = "customers"; await loadData();
+  const d = t.dataset;
+  if (d.nav) go(d.nav);
+  else if (d.toggle) { const el = $(d.toggle); el.classList.toggle("hidden"); t.textContent = el.classList.contains("hidden") ? "Show all months" : "Hide months"; }
+  else if (d.person) go("person", { person: d.person });
+  else if (d.rd) go("rd", { rd: d.rd });
+  else if (d.pay) openPayDlg(d.pay, d.month);
+  else if ("addPerson" in d) openPersonDlg(null);
+  else if (d.editPerson) openPersonDlg(persons.find(p => p.id === d.editPerson));
+  else if (d.addRd) openRdDlg(null, d.addRd);
+  else if (d.editRd) openRdDlg(rds.find(r => r.id === d.editRd));
+  else if (d.login) openLoginDlg(d.login);
+  else if (d.loginRemove) {
+    if (!confirm("Remove this customer's login? They will no longer be able to log in.")) return;
+    try { await callLoginFn({ action: "remove_login", person_id: d.loginRemove }); await loadData(); } catch (err) { alert(err.message); }
   }
-  else if (t.dataset.undo) {
+  else if (d.delPerson) {
+    const p = persons.find(x => x.id === d.delPerson);
+    if (!confirm(`Delete ${p.name}, ALL their RDs and payment records, and their login? This cannot be undone.`)) return;
+    try { if (p.user_id) await callLoginFn({ action: "remove_login", person_id: p.id }); } catch (err) { return alert(err.message); }
+    const { error } = await sb.from("persons").delete().eq("id", p.id);
+    if (error) return alert(error.message);
+    view = "persons"; await loadData();
+  }
+  else if (d.delRd) {
+    const r = rds.find(x => x.id === d.delRd);
+    if (!confirm(`Delete RD ${r.rd_no} and all its payment records? This cannot be undone.`)) return;
+    const { error } = await sb.from("rds").delete().eq("id", r.id);
+    if (error) return alert(error.message);
+    curPerson = r.person_id; view = "person"; await loadData();
+  }
+  else if (d.undo) {
     if (!confirm("Remove this payment entry?")) return;
-    const { error } = await sb.from("payments").delete().eq("id", t.dataset.undo);
+    const { error } = await sb.from("rd_payments").delete().eq("id", d.undo);
     if (error) return alert(error.message);
     await loadData();
   }
@@ -492,33 +635,34 @@ document.addEventListener("click", async (e) => {
 
 /* ---------- Auth ---------- */
 $("loginForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  $("loginErr").textContent = "";
-  const { error } = await sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPass").value });
-  if (error) $("loginErr").textContent = error.message;
+  e.preventDefault(); $("loginErr").textContent = "";
+  const id = $("loginId").value.trim();
+  const email = id.includes("@") ? id : loginEmail(id);
+  if (!id.includes("@") && cleanPhone(id).length !== 10) { $("loginErr").textContent = "Enter your 10-digit mobile number."; return; }
+  const { error } = await sb.auth.signInWithPassword({ email, password: $("loginPass").value });
+  if (error) $("loginErr").textContent = error.message === "Invalid login credentials" ? "Wrong mobile number / email or password." : error.message;
 });
 $("logoutBtn").addEventListener("click", () => sb.auth.signOut());
 
-function showApp(loggedIn) {
-  $("login").classList.toggle("hidden", loggedIn);
-  $("topbar").classList.toggle("hidden", !loggedIn);
-  $("view").classList.toggle("hidden", !loggedIn);
-  if (loggedIn) { currentView = "dashboard"; setNav("dashboard"); loadData(); }
-  else { customers = []; payments = []; $("view").innerHTML = ""; }
+async function onSession(session) {
+  const li = !!session;
+  $("login").classList.toggle("hidden", li);
+  $("topbar").classList.toggle("hidden", !li);
+  $("view").classList.toggle("hidden", !li);
+  if (!li) { role = null; persons = rds = payments = []; $("view").innerHTML = ""; return; }
+  const { data } = await sb.from("admins").select("user_id").eq("user_id", session.user.id).maybeSingle();
+  role = data ? "admin" : "customer";
+  $("adminNav").classList.toggle("hidden", role !== "admin");
+  $("appTitle").textContent = role === "admin" ? "RD Payment Tracker" : "My RDs";
+  view = "dashboard";
+  go(role === "admin" ? "dashboard" : "home");
+  loadData();
 }
-
-(function start() {
-  if (SUPABASE_URL.startsWith("PASTE") || SUPABASE_KEY.startsWith("PASTE")) {
-    $("view").innerHTML = `<div class="card err">Setup needed: open index.html and paste your Supabase Project URL and Publishable key at the top of the script (see SETUP-GUIDE).</div>`;
-    return;
-  }
-  sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  let shown = null;
-  sb.auth.onAuthStateChange((_evt, session) => {
-    const li = !!session;
-    if (li !== shown) { shown = li; setTimeout(() => showApp(li), 0); } // setTimeout avoids Supabase auth-callback deadlock
-  });
-})();
+let lastUid;
+sb.auth.onAuthStateChange((_evt, session) => {
+  const uid = session?.user?.id || null;
+  if (uid !== lastUid) { lastUid = uid; setTimeout(() => onSession(session), 0); }
+});
 </script>
 </body>
 </html>

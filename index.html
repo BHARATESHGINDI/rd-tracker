@@ -114,7 +114,7 @@
       <div><label>Monthly amount (₹) *</label><input id="r_amt" type="number" min="1" step="0.01" required></div>
       <div><label>Due day of month *</label><input id="r_day" type="number" min="1" max="31" required placeholder="e.g. 5"></div>
       <div><label>Start month (first instalment) *</label><input id="r_start" type="month" required></div>
-      <div><label>Total months *</label><input id="r_months" type="number" min="1" max="240" value="60" required></div>
+      <div><label>Total months *</label><input id="r_months" type="number" min="1" max="240" value="11" required></div>
     </div>
     <label>Notes</label><textarea id="r_notes" rows="2"></textarea>
     <div id="rdErr" class="err"></div>
@@ -136,6 +136,25 @@
     <label>Note</label><input id="p_note" placeholder="optional">
     <div id="payErr" class="err"></div>
     <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save payment</button></div>
+  </form>
+</dialog>
+
+<!-- Close RD -->
+<dialog id="closeDlg">
+  <form id="closeForm">
+    <h2>Close RD</h2>
+    <div id="closeWho" class="muted"></div>
+    <input type="hidden" id="c_rid">
+    <div id="closeWarn" class="err"></div>
+    <div class="kv" id="closeKv"></div>
+    <div class="grid2">
+      <div><label>Bonus (₹)</label><input id="c_bonus" type="number" min="0" step="0.01" required></div>
+      <div><label>Closing date</label><input id="c_date" type="date" required></div>
+    </div>
+    <label>Note</label><input id="c_note" placeholder="optional, e.g. paid in cash">
+    <div class="okmsg" style="margin-top:12px">Total payout: <b id="c_total"></b></div>
+    <div id="closeErr" class="err"></div>
+    <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Close RD</button></div>
   </form>
 </dialog>
 
@@ -216,6 +235,7 @@ function statusOf(r) {
   const unpaid = inst.filter(i => !paid.has(i.month));
   const paidAmt = [...paid.values()].reduce((s, p) => s + Number(p.amount), 0);
   const base = { inst, paid, paidCount: inst.length - unpaid.length, total: inst.length, paidAmt, unpaid, overdue: [] };
+  if (r.closed_on) return { ...base, kind: "closed" };
   if (!unpaid.length) return { ...base, kind: "done" };
   const overdue = unpaid.filter(i => i.due < today);
   const next = unpaid[0];
@@ -223,11 +243,12 @@ function statusOf(r) {
   const kind = overdue.length ? "over" : daysLeft <= DUE_SOON_DAYS ? "due" : "ok";
   return { ...base, kind, next, overdue, daysLeft };
 }
-const RANK = { over: 3, due: 2, ok: 1, done: 0 };
+const RANK = { over: 3, due: 2, ok: 1, done: 0.5, closed: 0 };
 function worst(sts) { return sts.reduce((w, s) => (!w || RANK[s.kind] > RANK[w.kind]) ? s : w, null); }
 function badge(st) {
   if (!st) return `<span class="badge b-grey">No RD</span>`;
-  if (st.kind === "done") return `<span class="badge b-done">Completed</span>`;
+  if (st.kind === "closed") return `<span class="badge b-grey">Closed</span>`;
+  if (st.kind === "done") return `<span class="badge b-done">Ready to close</span>`;
   if (st.kind === "over") return `<span class="badge b-over">Overdue ${st.overdue.length} month${st.overdue.length > 1 ? "s" : ""}</span>`;
   if (st.kind === "due") return `<span class="badge b-due">${st.daysLeft === 0 ? "Due today" : `Due in ${st.daysLeft} day${st.daysLeft > 1 ? "s" : ""}`}</span>`;
   return `<span class="badge b-ok">Up to date</span>`;
@@ -294,6 +315,7 @@ function render() {
 
 function instalmentTable(r, st, adminMode) {
   const today = todayDate();
+  if (r.closed_on) adminMode = false;
   const rows = st.inst.map(i => {
     const p = st.paid.get(i.month);
     let status, action = "";
@@ -331,8 +353,11 @@ function renderCustomerHome() {
           <div>Started</div><div>${fmtMonth(parseYmd(r.start_date))}</div>
           <div>Last instalment</div><div>${fmtMonth(maturity(r))}</div>
           <div>Paid</div><div>${st.paidCount} of ${st.total} months · ${rupee(st.paidAmt)}</div>
-          ${st.kind === "over" ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(st.overdue.length * r.monthly_amount)}</div>` : ""}
-          ${st.next ? `<div>Next due</div><div>${fmtDate(st.next.due)}</div>` : ""}
+          ${st.kind === "over" && !r.closed_on ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(st.overdue.length * r.monthly_amount)}</div>` : ""}
+          ${st.next && !r.closed_on ? `<div>Next due</div><div>${fmtDate(st.next.due)}</div>` : ""}
+          ${r.closed_on ? `<div>Closed on</div><div>${fmtDate(parseYmd(r.closed_on))}</div>
+            <div>Principal</div><div>${rupee(r.principal)}</div><div>Bonus</div><div>${rupee(r.bonus)}</div>
+            <div>Total received</div><div><b>${rupee(r.payout)}</b></div>` : ""}
         </div>
         <div class="actions left"><button class="small" data-toggle="t_${r.id}">Show all months</button></div>
         <div id="t_${r.id}" class="hidden" style="margin-top:8px">${instalmentTable(r, st, false)}</div>
@@ -342,9 +367,11 @@ function renderCustomerHome() {
 /* ===== Admin: dashboard ===== */
 function rdLine(r, st, withPay = true) {
   const txt = st.kind === "over" ? `${st.overdue.length} pending since ${fmtDate(st.overdue[0].due)} · ${rupee(st.overdue.length * r.monthly_amount)}`
-    : st.kind === "done" ? "Completed" : `${rupee(r.monthly_amount)} due ${fmtDate(st.next.due)}`;
-  return `<div class="rdline"><b>RD ${r.rd_no}</b> ${badge(st)} <span class="muted">${txt}</span>
-    ${withPay && st.kind !== "done" ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}</div>`;
+    : st.kind === "closed" ? `Closed ${fmtDate(parseYmd(r.closed_on))} · paid out ${rupee(r.payout)}`
+    : st.kind === "done" ? `All paid · payout ${rupee(st.paidAmt + Number(r.monthly_amount))}` : `${rupee(r.monthly_amount)} due ${fmtDate(st.next.due)}`;
+  const btn = st.kind === "done" ? `<button class="small primary" data-close-rd="${r.id}">Close RD</button>`
+    : (st.kind === "over" || st.kind === "due" || st.kind === "ok") ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : "";
+  return `<div class="rdline"><b>RD ${r.rd_no}</b> ${badge(st)} <span class="muted">${txt}</span> ${withPay ? btn : ""}</div>`;
 }
 function renderDashboard() {
   const today = todayDate(), monthKey = ymd(today).slice(0, 7);
@@ -352,7 +379,9 @@ function renderDashboard() {
   const over = groups.filter(g => g.items.some(x => x.st.kind === "over"));
   const due = groups.filter(g => !g.items.some(x => x.st.kind === "over"));
   const collected = payments.filter(p => p.paid_on.startsWith(monthKey)).reduce((s, p) => s + Number(p.amount), 0);
-  const activeRds = rds.filter(r => statusOf(r).kind !== "done").length;
+  const activeRds = rds.filter(r => !["done", "closed"].includes(statusOf(r).kind)).length;
+  const ready = rds.filter(r => statusOf(r).kind === "done");
+  const pById = new Map(persons.map(p => [p.id, p]));
   const pendingAmt = rds.reduce((s, r) => { const st = statusOf(r); return s + st.overdue.length * r.monthly_amount; }, 0);
   const groupRow = ({ p, items }) => `<div class="row"><div class="info">
       <div class="link" data-person="${p.id}">${esc(p.name)}</div><div class="muted">📱 ${esc(p.phone)}</div>
@@ -367,6 +396,8 @@ function renderDashboard() {
     </div>
     <div class="card"><h2>Overdue</h2>${over.map(groupRow).join("") || `<div class="muted">No overdue payments.</div>`}</div>
     <div class="card"><h2>Due soon – send reminders</h2>${due.map(groupRow).join("") || `<div class="muted">Nothing due in the next ${DUE_SOON_DAYS} days.</div>`}</div>
+    ${ready.length ? `<div class="card"><h2>Ready to close (all months paid)</h2>${ready.map(r => { const p = pById.get(r.person_id); return `<div class="row"><div class="info">
+      <div class="link" data-person="${p.id}">${esc(p.name)}</div>${rdLine(r, statusOf(r))}</div></div>`; }).join("")}</div>` : ""}
     ${persons.length ? "" : `<div class="card">No customers yet. <button class="primary" data-add-person>Add your first customer</button></div>`}`;
 }
 
@@ -383,7 +414,7 @@ function renderPersons() {
       <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <div><label style="margin-top:0">Start month</label><select id="f_start">${opt("", "All months", filt.start)}${months.map(m => opt(m, fmtMonth(parseYmd(m + "-01")), filt.start)).join("")}</select></div>
         <div><label style="margin-top:0">Monthly amount</label><select id="f_amt">${opt("", "All amounts", filt.amt)}${amts.map(a => opt(a, rupee(a), filt.amt)).join("")}</select></div>
-        <div><label style="margin-top:0">Status</label><select id="f_status">${opt("", "All", filt.status)}${opt("over", "Overdue", filt.status)}${opt("due", "Due soon", filt.status)}${opt("ok", "Up to date", filt.status)}${opt("done", "Completed", filt.status)}</select></div>
+        <div><label style="margin-top:0">Status</label><select id="f_status">${opt("", "All", filt.status)}${opt("over", "Overdue", filt.status)}${opt("due", "Due soon", filt.status)}${opt("ok", "Up to date", filt.status)}${opt("done", "Ready to close", filt.status)}${opt("closed", "Closed", filt.status)}</select></div>
       </div>
       <div class="actions left" style="margin-top:10px"><span id="f_count" class="muted" style="align-self:center;flex:1"></span><button class="small" id="f_clear">Clear filters</button></div>
     </div>
@@ -449,7 +480,8 @@ function renderPerson(id) {
           <div class="info"><div class="link" data-rd="${r.id}">${esc(rdName(r))}</div>
             <div class="muted">${rupee(r.monthly_amount)}/month · day ${r.due_day} · ${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} · paid ${st.paidCount}/${st.total} (${rupee(st.paidAmt)})</div></div>
           ${badge(st)}
-          ${st.kind !== "done" ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}
+          ${st.kind === "done" ? `<button class="small primary" data-close-rd="${r.id}">Close RD</button>`
+            : st.kind !== "closed" ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}
           <button class="small" data-rd="${r.id}">Open</button>
         </div></div>`; }).join("") || `<div class="muted">No RDs yet. Click “+ Add RD”.</div>`}
     </div>`;
@@ -469,8 +501,17 @@ function renderRd(id) {
         <div class="muted">${rupee(r.monthly_amount)}/month · due on day ${r.due_day} · ${r.total_months} months (${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))})</div>
         <div class="muted">Paid ${st.paidCount}/${st.total} · Total received ${rupee(st.paidAmt)}${r.notes ? " · 📝 " + esc(r.notes) : ""}</div>
       </div>${badge(st)}</div>
+      ${r.closed_on ? `<div class="kv">
+        <div>Closed on</div><div>${fmtDate(parseYmd(r.closed_on))}</div>
+        <div>Principal</div><div>${rupee(r.principal)}</div>
+        <div>Bonus</div><div>${rupee(r.bonus)}</div>
+        <div>Total paid out</div><div><b>${rupee(r.payout)}</b></div>
+        ${r.close_note ? `<div>Note</div><div>${esc(r.close_note)}</div>` : ""}</div>` : ""}
       <div class="actions left">
-        <button data-edit-rd="${r.id}">Edit RD</button>
+        ${r.closed_on
+          ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLinkText(p.phone, closeText(p, r))}">Send closing details on WhatsApp</a>
+             <button data-reopen-rd="${r.id}">Undo close</button>`
+          : `<button class="primary" data-close-rd="${r.id}">Close RD</button><button data-edit-rd="${r.id}">Edit RD</button>`}
         <button class="danger" data-del-rd="${r.id}">Delete RD</button>
       </div>
     </div>
@@ -484,12 +525,12 @@ function renderExport() {
     <div class="actions left"><button class="primary" id="expRd">All RDs summary</button><button class="primary" id="expPay">All payments</button></div></div>`;
   const pById = new Map(persons.map(p => [p.id, p]));
   $("expRd").onclick = () => {
-    const rows = [["Name","Mobile","RD","RD Account","Monthly Amount","Due Day","Start Month","Total Months","Paid Months","Pending Months","Total Received","Status","Next Due","Login"]];
+    const rows = [["Name","Mobile","RD","RD Account","Monthly Amount","Due Day","Start Month","Total Months","Paid Months","Pending Months","Total Received","Status","Next Due","Closed On","Principal","Bonus","Payout","Login"]];
     for (const r of rds) {
       const p = pById.get(r.person_id), st = statusOf(r);
       rows.push([p.name, p.phone, "RD " + r.rd_no, r.account_no || "", r.monthly_amount, r.due_day, r.start_date.slice(0, 7), r.total_months,
-        st.paidCount, st.overdue.length, st.paidAmt, {done:"Completed",over:"Overdue",due:"Due soon",ok:"Up to date"}[st.kind],
-        st.next ? ymd(st.next.due) : "", p.user_id ? "Yes" : "No"]);
+        st.paidCount, st.overdue.length, st.paidAmt, {done:"Ready to close",closed:"Closed",over:"Overdue",due:"Due soon",ok:"Up to date"}[st.kind],
+        st.next && !r.closed_on ? ymd(st.next.due) : "", r.closed_on || "", r.principal ?? "", r.bonus ?? "", r.payout ?? "", p.user_id ? "Yes" : "No"]);
     }
     downloadCsv(rows, `rd-summary-${ymd(todayDate())}.csv`);
   };
@@ -540,7 +581,7 @@ function openRdDlg(r, personId) {
   $("r_id").value = r?.id || ""; $("r_pid").value = pid;
   $("r_acc").value = r?.account_no || ""; $("r_amt").value = r?.monthly_amount || "";
   $("r_day").value = r?.due_day || ""; $("r_start").value = (r?.start_date || ymd(todayDate())).slice(0, 7);
-  $("r_months").value = r?.total_months || 60; $("r_notes").value = r?.notes || "";
+  $("r_months").value = r?.total_months || 11; $("r_notes").value = r?.notes || "";
   $("rdErr").textContent = ""; $("rdDlg").showModal();
 }
 $("rdForm").addEventListener("submit", async (e) => {
@@ -561,7 +602,7 @@ $("rdForm").addEventListener("submit", async (e) => {
 
 function openPayDlg(rid, month) {
   const r = rds.find(x => x.id === rid), p = persons.find(x => x.id === r.person_id), st = statusOf(r);
-  if (st.kind === "done") return;
+  if (st.kind === "done" || st.kind === "closed") return;
   const today = todayDate(), choices = st.unpaid.filter(i => i.due - today <= 31 * DAY);
   if (!choices.length) { alert("No instalment due yet for this RD."); return; }
   $("payWho").textContent = `${p.name} · ${rdName(r)}`;
@@ -577,6 +618,33 @@ $("payForm").addEventListener("submit", async (e) => {
   const { error } = await sb.from("rd_payments").insert(rec);
   if (error) { $("payErr").textContent = error.message; return; }
   $("payDlg").close(); await loadData();
+});
+
+function closeText(p, r) {
+  return `Dear ${p.name}, your ${rdName(r)} is closed on ${fmtDate(parseYmd(r.closed_on))}.\nPrincipal: ${rupee(r.principal)}\nBonus: ${rupee(r.bonus)}\nTotal amount: ${rupee(r.payout)}\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
+}
+function openCloseDlg(rid) {
+  const r = rds.find(x => x.id === rid), p = persons.find(x => x.id === r.person_id), st = statusOf(r);
+  if (r.closed_on) return;
+  const full = st.kind === "done";
+  $("c_rid").value = rid;
+  $("closeWho").textContent = `${p.name} · ${rdName(r)}`;
+  $("closeWarn").textContent = full ? "" : `Closing early: ${st.unpaid.length} of ${st.total} months not paid, so no bonus by default.`;
+  $("closeKv").innerHTML = `<div>Months paid</div><div>${st.paidCount} of ${st.total}</div><div>Principal (total paid)</div><div><b>${rupee(st.paidAmt)}</b></div>`;
+  $("closeKv").dataset.principal = st.paidAmt;
+  $("c_bonus").value = full ? Number(r.monthly_amount) : 0;
+  $("c_date").value = ymd(todayDate()); $("c_note").value = ""; $("closeErr").textContent = "";
+  updCloseTotal(); $("closeDlg").showModal();
+}
+function updCloseTotal() { $("c_total").textContent = rupee(Number($("closeKv").dataset.principal) + Number($("c_bonus").value || 0)); }
+$("c_bonus").addEventListener("input", updCloseTotal);
+$("closeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const principal = Number($("closeKv").dataset.principal), bonus = Number($("c_bonus").value || 0);
+  const rec = { closed_on: $("c_date").value, principal, bonus, payout: Math.round((principal + bonus) * 100) / 100, close_note: $("c_note").value.trim() || null };
+  const { error } = await sb.from("rds").update(rec).eq("id", $("c_rid").value);
+  if (error) { $("closeErr").textContent = error.message; return; }
+  $("closeDlg").close(); curRd = $("c_rid").value; view = "rd"; await loadData();
 });
 
 async function callLoginFn(body) {
@@ -617,10 +685,17 @@ document.querySelectorAll("dialog [data-close]").forEach(b => b.addEventListener
 
 /* ---------- Clicks ---------- */
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-nav],[data-person],[data-rd],[data-pay],[data-add-person],[data-edit-person],[data-del-person],[data-add-rd],[data-edit-rd],[data-del-rd],[data-undo],[data-login],[data-login-remove],[data-toggle]");
+  const t = e.target.closest("[data-close-rd],[data-reopen-rd],[data-nav],[data-person],[data-rd],[data-pay],[data-add-person],[data-edit-person],[data-del-person],[data-add-rd],[data-edit-rd],[data-del-rd],[data-undo],[data-login],[data-login-remove],[data-toggle]");
   if (!t) return;
   const d = t.dataset;
-  if (d.nav) go(d.nav);
+  if (d.closeRd) openCloseDlg(d.closeRd);
+  else if (d.reopenRd) {
+    if (!confirm("Undo closing? The RD will become active again and the payout record will be removed.")) return;
+    const { error } = await sb.from("rds").update({ closed_on: null, principal: null, bonus: null, payout: null, close_note: null }).eq("id", d.reopenRd);
+    if (error) return alert(error.message);
+    await loadData();
+  }
+  else if (d.nav) go(d.nav);
   else if (d.toggle) { const el = $(d.toggle); el.classList.toggle("hidden"); t.textContent = el.classList.contains("hidden") ? "Show all months" : "Hide months"; }
   else if (d.person) go("person", { person: d.person });
   else if (d.rd) go("rd", { rd: d.rd });

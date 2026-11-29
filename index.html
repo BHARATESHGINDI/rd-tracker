@@ -409,9 +409,9 @@ function renderDashboard() {
       ${items.map(x => rdLine(x.r, x.st)).join("")}</div>
       <a class="btn wa small" target="_blank" rel="noopener" href="${waLinkText(p.phone, reminderText(p, items))}">WhatsApp</a></div>`;
   $("view").innerHTML = `
+    <div class="card" id="monthReport"></div>
     <div class="stats">
       <div class="stat"><div class="n">${persons.length}</div><div class="l">Customers · ${activeRds} active RDs</div></div>
-      <div class="stat"><div class="n">${rupee(collected)}</div><div class="l">Collected in ${MONTHS[today.getMonth()]}</div></div>
       <div class="stat"><div class="n" style="color:var(--red)">${over.length}</div><div class="l">Overdue · ${rupee(pendingAmt)}</div></div>
       <div class="stat"><div class="n" style="color:var(--amber)">${due.length}</div><div class="l">Due this month (by ${DEFAULT_DUE_DAY}th)</div></div>
     </div>
@@ -419,7 +419,6 @@ function renderDashboard() {
     <div class="card"><h2>Due this month – send reminders</h2>${due.map(groupRow).join("") || `<div class="muted">No pending instalments for this month.</div>`}</div>
     ${ready.length ? `<div class="card"><h2>Ready to close (all months paid)</h2>${ready.map(r => { const p = pById.get(r.person_id); return `<div class="row"><div class="info">
       <div class="link" data-person="${p.id}">${esc(p.name)}</div>${rdLine(r, statusOf(r))}</div></div>`; }).join("")}</div>` : ""}
-    <div class="card" id="monthReport"></div>
     ${persons.length ? "" : `<div class="card">No customers yet. <button class="primary" data-add-person>Add your first customer</button></div>`}`;
   renderMonthReport();
 }
@@ -439,11 +438,11 @@ function renderMonthReport() {
   const sum = (k) => closed.reduce((s, r) => s + Number(r[k]), 0);
   const label = reportMonth === "all" ? "All time" : fmtMonth(parseYmd(reportMonth + "-01"));
   el.innerHTML = `
-    <div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">Monthly report</h2>
+    <div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">Report for ${label}</h2>
       <select id="repMonth" style="width:auto">${months.map(m => `<option value="${m}"${m === reportMonth ? " selected" : ""}>${fmtMonth(parseYmd(m + "-01"))}</option>`).join("")}
         <option value="all"${reportMonth === "all" ? " selected" : ""}>All time</option></select></div>
     <div class="stats" style="margin:8px 0 0">
-      <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n" style="color:var(--green)">${rupee(recv)}</div><div class="l">Received · ${pays.length} payment${pays.length !== 1 ? "s" : ""}${lateN ? ` · ${lateN} late` : ""}</div></div>
+      <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n" style="color:var(--green)">${rupee(recv)}</div><div class="l">Collected · ${pays.length} payment${pays.length !== 1 ? "s" : ""}${lateN ? ` · ${lateN} late` : ""}</div></div>
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("payout"))}</div><div class="l">Paid out · ${closed.length} RD${closed.length !== 1 ? "s" : ""} closed</div></div>
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("principal"))}</div><div class="l">Principal returned</div></div>
       <div class="stat" style="box-shadow:none;border:1px solid var(--line)"><div class="n">${rupee(sum("bonus"))}</div><div class="l">Bonus given</div></div>

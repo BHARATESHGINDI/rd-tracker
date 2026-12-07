@@ -65,6 +65,7 @@
   .err { color:var(--red); font-size:14px; margin-top:8px; white-space:pre-line; }
   .okmsg { background:#e9f7ef; color:var(--green); padding:10px; border-radius:8px; font-size:14px; }
   .hidden { display:none !important; }
+  .okmsg:empty { display:none; }
 
   /* ================= Colourful theme ================= */
   :root { --blue:#4f46e5; --purple:#9333ea; --pink:#db2777; --teal:#0d9488; --orange:#ea580c;
@@ -227,6 +228,14 @@
   body.dark .tile { background:#1c1a33; } body.dark .tile b { color:#c4b5fd; }
   body.dark .cd { background:#211e3d; border-color:#2e2a4a; } body.dark .cd.sel { background:#2e2560; } body.dark .cd .dn { color:#c4b5fd; }
   body.dark .reptbl tr.tot td { background:#26224a; }
+  /* ---------- insights ---------- */
+  .target { background:linear-gradient(120deg,#eef2ff,#fdf4ff) !important; } .target.hit { background:linear-gradient(120deg,#dcfce7,#ecfccb) !important; }
+  .tpct { font-size:26px; font-weight:800; color:#6d28d9; margin-right:6px; } .target.hit .tpct { color:#16a34a; }
+  .fc-alert { cursor:pointer; background:linear-gradient(120deg,#ecfeff,#eef2ff) !important; } .fc-alert.bad { background:linear-gradient(120deg,#fef2f2,#fff7ed) !important; }
+  .fc-warn { background:#fef2f2; color:#b91c1c; padding:10px 12px; border-radius:10px; margin:10px 0; } .fc-ok { background:#dcfce7; color:#15803d; padding:10px 12px; border-radius:10px; margin:10px 0; }
+  .rating { font-size:11px; vertical-align:middle; }
+  body.dark .target, body.dark .fc-alert { background:linear-gradient(120deg,#221f40,#2a1f45) !important; } body.dark .target.hit { background:linear-gradient(120deg,#0f2f25,#1a3a12) !important; }
+  body.dark .fc-warn { background:#3b1219; color:#fca5a5; } body.dark .fc-ok { background:#0f2f25; color:#86efac; }
   /* ---------- avatars ---------- */
   .avatar { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; font-weight:700; color:#fff;
     background:linear-gradient(135deg,#6366f1,#db2777); background-size:cover; background-position:center; vertical-align:middle;
@@ -399,7 +408,7 @@
       <option value="interest_only">Interest-only loan (interest every month, principal at end)</option></select>
     <div class="grid2">
       <div><label>Loan amount (₹) *</label><input id="ln_amt" type="number" min="1" step="0.01" required></div>
-      <div><label>Interest % per month (flat) *</label><input id="ln_rate" type="number" min="0" step="0.01" required value="2"></div>
+      <div><label>Interest % per month (on outstanding) *</label><input id="ln_rate" type="number" min="0" step="0.01" required value="2"></div>
       <div><label id="ln_monthsLbl">Number of months (EMIs) *</label><input id="ln_months" type="number" min="1" max="240" required value="10"></div>
       <div><label>Processing fee (₹)</label><input id="ln_fee" type="number" min="0" step="0.01" value="0"></div>
       <div><label>Loan given on *</label><input id="ln_given" type="date" required></div>
@@ -743,6 +752,7 @@ async function loadData() {
     [persons, rds, payments, loans, loanPays] = await Promise.all([fetchAll("persons", "name"), fetchAll("rds", "rd_no"), fetchAll("rd_payments", "month"),
       fetchAll("loans", "loan_no"), fetchAll("loan_payments", "month")]);
     prinPays = await fetchAll("loan_principal_payments", "paid_on");
+    targets = new Map(role === "admin" ? (await fetchAll("collection_targets", "month")).map(x => [x.month, x.amount]) : []);
   } catch (e) { $("view").innerHTML = `<div class="card err">Could not load data: ${esc(e.message)}</div>`; return; }
   payByRd = new Map(); rdsByPerson = new Map();
   for (const p of payments) { if (!payByRd.has(p.rd_id)) payByRd.set(p.rd_id, new Map()); payByRd.get(p.rd_id).set(p.month, p); }
@@ -764,7 +774,7 @@ function go(v, opts = {}) {
   if ("loan" in opts) curLoan = opts.loan;
   document.querySelectorAll(".admin-nav [data-nav]").forEach(b => b.classList.toggle("active",
     b.dataset.nav === v || ((v === "person" || v === "rd") && b.dataset.nav === "persons") || (v === "loan" && b.dataset.nav === "loans")
-    || (["calendar", "reports", "activity", "backups", "notify", "export"].includes(v) && b.dataset.nav === "more")));
+    || (["calendar", "reports", "activity", "backups", "notify", "export", "forecast"].includes(v) && b.dataset.nav === "more")));
   render();
 }
 let lastViewKey = "";
@@ -784,6 +794,7 @@ function render() {
   else if (view === "activity") { if (key !== lastViewKey || !actRows) renderActivity(); }
   else if (view === "backups") { if (key !== lastViewKey) renderBackups(); }
   else if (view === "notify") renderNotify();
+  else if (view === "forecast") renderForecast();
   if (key !== lastViewKey) {            // animate only when switching pages, not on data refresh
     lastViewKey = key;
     const v = $("view"); v.classList.remove("anim"); void v.offsetWidth; v.classList.add("anim");
@@ -903,6 +914,8 @@ function renderDashboard() {
       ${items.map(x => rdLine(x.r, x.st)).join("")}</div>
       <a class="btn wa small" target="_blank" rel="noopener" href="${waLinkText(p.phone, reminderText(p, items))}">WhatsApp</a></div>`;
   $("view").innerHTML = `
+    ${targetCard()}
+    ${forecastAlert()}
     <div class="card" id="monthReport"></div>
     ${rds.length ? rdCharts() : ""}
     <div class="stats">
@@ -981,7 +994,7 @@ function renderMonthReport() {
 }
 
 /* ===== Admin: customers list ===== */
-let filt = { q: "", start: "", amt: "", status: "" };
+let filt = { q: "", start: "", amt: "", status: "", rating: "" };
 function renderPersons() {
   const months = [...new Set(rds.map(r => r.start_date.slice(0, 7)))].sort().reverse();
   const amts = [...new Set(rds.map(r => Number(r.monthly_amount)))].sort((a, b) => a - b);
@@ -993,13 +1006,14 @@ function renderPersons() {
       <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <div><label style="margin-top:0">Start month</label><select id="f_start">${opt("", "All months", filt.start)}${months.map(m => opt(m, fmtMonth(parseYmd(m + "-01")), filt.start)).join("")}</select></div>
         <div><label style="margin-top:0">Monthly amount</label><select id="f_amt">${opt("", "All amounts", filt.amt)}${amts.map(a => opt(a, rupee(a), filt.amt)).join("")}</select></div>
+        <div><label style="margin-top:0">Rating</label><select id="f_rating">${opt("", "All ratings", filt.rating)}${["Excellent", "Good", "Watch", "Risky", "New"].map(r => opt(r, r, filt.rating)).join("")}</select></div>
         <div><label style="margin-top:0">Status</label><select id="f_status">${opt("", "All", filt.status)}${opt("over", "Overdue", filt.status)}${opt("due", "Due this month", filt.status)}${opt("late", "Has late payments", filt.status)}${opt("ok", "Up to date", filt.status)}${opt("done", "Ready to close", filt.status)}${opt("closed", "Closed", filt.status)}</select></div>
       </div>
       <div class="actions left" style="margin-top:10px"><span id="f_count" class="muted" style="align-self:center;flex:1"></span><button class="small" id="f_clear">Clear filters</button></div>
     </div>
     <div class="card" id="plist"></div>`;
   const draw = () => {
-    filt = { q: $("search").value.trim().toLowerCase(), start: $("f_start").value, amt: $("f_amt").value, status: $("f_status").value };
+    filt = { q: $("search").value.trim().toLowerCase(), start: $("f_start").value, amt: $("f_amt").value, status: $("f_status").value, rating: $("f_rating").value };
     const rdFilter = filt.start || filt.amt || filt.status;
     const rdMatch = (r) => (!filt.start || r.start_date.startsWith(filt.start)) &&
       (!filt.amt || Number(r.monthly_amount) === Number(filt.amt)) && (!filt.status || (filt.status === "late" ? statusOf(r).late.length > 0 : statusOf(r).kind === filt.status));
@@ -1013,8 +1027,10 @@ function renderPersons() {
       if (rdFilter && !matched.length) continue;
       rdCount += matched.length; rdTotal += matched.reduce((s, r) => s + Number(r.monthly_amount), 0);
       const pst = worst([...prds.map(r => statusOf(r)), ...(loansByPerson.get(p.id) || []).map(l => loanSt(l))]);
+      const rt = personRating(p.id);
+      if (filt.rating && rt.label !== filt.rating) continue;
       rows.push(`<div class="row striped" style="${stripe(pst?.kind)}">${avatarHtml(p, 38)}<div class="info">
-          <div class="link" data-person="${p.id}">${esc(p.name)}</div>
+          <div><span class="link" data-person="${p.id}">${esc(p.name)}</span> ${ratingBadge(rt)}</div>
           <div class="muted">📱 ${esc(p.phone)} · ${prds.length} RD${prds.length !== 1 ? "s" : ""}${(loansByPerson.get(p.id) || []).length ? ` · ${(loansByPerson.get(p.id) || []).length} loan(s)` : ""} · ${p.user_id ? "🔑 Login active" : "No login"}</div>
           ${rdFilter ? matched.map(r => `<div class="rdline"><b class="link" data-rd="${r.id}">RD ${r.rd_no}</b> <span class="muted">${r.account_no ? "A/c " + esc(r.account_no) + " · " : ""}${rupee(r.monthly_amount)}/month · from ${fmtMonth(parseYmd(r.start_date))}</span> ${badge(statusOf(r))}</div>`).join("") : ""}
         </div>${rdFilter ? "" : badge(worst([...prds.map(r => statusOf(r)), ...(loansByPerson.get(p.id) || []).map(l => loanSt(l))]))}</div>`);
@@ -1022,8 +1038,8 @@ function renderPersons() {
     $("f_count").textContent = `${rows.length} customer${rows.length !== 1 ? "s" : ""} · ${rdCount} RD${rdCount !== 1 ? "s" : ""} · ${rupee(rdTotal)}/month`;
     $("plist").innerHTML = rows.join("") || (persons.length ? `<div class="empty-in"><div class="ico">🔍</div>No customers match these filters.</div>` : `<div class="empty-in"><div class="ico">👥</div>No customers yet.<div class="actions" style="justify-content:center"><button class="primary small" data-add-person>+ Add customer</button></div></div>`);
   };
-  ["search", "f_start", "f_amt", "f_status"].forEach(id => $(id).addEventListener(id === "search" ? "input" : "change", draw));
-  $("f_clear").onclick = () => { $("search").value = ""; $("f_start").value = ""; $("f_amt").value = ""; $("f_status").value = ""; draw(); };
+  ["search", "f_start", "f_amt", "f_status", "f_rating"].forEach(id => $(id).addEventListener(id === "search" ? "input" : "change", draw));
+  $("f_clear").onclick = () => { $("search").value = ""; $("f_start").value = ""; $("f_amt").value = ""; $("f_status").value = ""; $("f_rating").value = ""; draw(); };
   draw();
 }
 
@@ -1037,8 +1053,9 @@ function renderPerson(id) {
     <div class="toolbar"><button data-nav="persons">← Customers</button></div>
     <div class="card">
       <div class="row" style="border:none;padding:0">${avatarHtml(p, 64)}<div class="info">
-      <h2 style="margin:0">${esc(p.name)}</h2>
-      <div class="muted">📱 ${esc(p.phone)}${p.notes ? " · 📝 " + esc(p.notes) : ""}</div></div></div>
+      <h2 style="margin:0">${esc(p.name)} ${ratingBadge(personRating(p.id), true)}</h2>
+      <div class="muted">📱 ${esc(p.phone)}${p.notes ? " · 📝 " + esc(p.notes) : ""}</div>
+      <div class="muted">Payment record: ${ratingDetail(personRating(p.id))}</div></div></div>
       <div class="actions left">
         ${items.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLinkText(p.phone, reminderText(p, items))}">Send WhatsApp reminder</a>` : ""}
         <button data-edit-person="${p.id}">Edit</button>
@@ -1777,6 +1794,14 @@ function updLoanCalc() {
     `\nTotal payable: ${rupee(c.totalPayable)} · total interest ${rupee(c.totalInterest)}\nAmount to hand over: ${rupee(c.disbursed)}`;
 }
 $("ln_type").addEventListener("change", updLoanCalc);
+function showLoanRating(pid) {
+  const p = persons.find(x => x.id === pid);
+  if (!p) { $("ln_who").innerHTML = ""; return; }
+  const rt = personRating(pid);
+  $("ln_who").innerHTML = `${esc(p.name)} · ${esc(p.phone)} ${ratingBadge(rt, true)}<div style="margin-top:4px">${ratingDetail(rt)}</div>` +
+    (rt.label === "Risky" || rt.label === "Watch" ? `<div class="err">⚠️ This customer often pays late or has overdue payments – give a loan carefully.</div>` : "");
+}
+$("ln_pid").addEventListener("change", () => showLoanRating($("ln_pid").value));
 // loan month = given date to the same date next month: due day = day given, first EMI = next month
 function syncLoanDates() {
   const g = $("ln_given").value; if (!g) return;
@@ -1794,7 +1819,7 @@ function openLoanDlg(l, personId) {
   $("ln_pid").innerHTML = `<option value="">Select customer…</option>` + persons.map(p => `<option value="${p.id}">${esc(p.name)} · ${esc(p.phone)}</option>`).join("");
   $("ln_pid").value = pid;
   const p = persons.find(x => x.id === pid);
-  $("ln_who").textContent = p ? `${p.name} · ${p.phone}` : "";
+  showLoanRating(pid);
   $("ln_type").value = l?.loan_type || "emi";
   $("ln_amt").value = l?.principal || ""; $("ln_rate").value = l?.rate_pct ?? 2; $("ln_months").value = l?.months || 10;
   $("ln_fee").value = l?.processing_fee ?? 0; $("ln_given").value = l?.given_on || ymd(today);
@@ -2060,6 +2085,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") navigator.se
 function renderMore() {
   const tile = (v, ico, title, sub) => `<div class="tile" data-nav="${v}"><div class="ti">${ico}</div><b>${title}</b><span>${sub}</span></div>`;
   $("view").innerHTML = `<div class="tiles">
+    ${tile("forecast", "📈", "Cash-flow forecast", "Money in vs RD payouts, 6 months")}
     ${tile("calendar", "📅", "Calendar", "Who is due on which day")}
     ${tile("reports", "📊", "Yearly report", "Totals by month · PDF")}
     ${tile("activity", "🕒", "Activity log", "Who changed what, when")}
@@ -2078,7 +2104,7 @@ function drawSearch() {
   const q = $("sq").value.trim().toLowerCase(), out = [];
   if (q) {
     const pById = new Map(persons.map(p => [p.id, p]));
-    for (const p of persons) if (p.name.toLowerCase().includes(q) || p.phone.includes(q)) out.push({ go: ["person", { person: p.id }], ico: "👤", p, title: p.name, sub: "📱 " + p.phone, st: worst([...(rdsByPerson.get(p.id) || []).map(r => statusOf(r)), ...(loansByPerson.get(p.id) || []).map(l => loanSt(l))]) });
+    for (const p of persons) if (p.name.toLowerCase().includes(q) || p.phone.includes(q)) out.push({ go: ["person", { person: p.id }], ico: "👤", p, title: p.name, sub: "📱 " + p.phone + " · " + personRating(p.id).label, st: worst([...(rdsByPerson.get(p.id) || []).map(r => statusOf(r)), ...(loansByPerson.get(p.id) || []).map(l => loanSt(l))]) });
     for (const r of rds) { const p = pById.get(r.person_id); if (!p) continue;
       if (String(r.account_no || "").toLowerCase().includes(q) || (`rd ${r.rd_no}`.includes(q) && p.name.toLowerCase().includes(q.replace(/rd\s*\d*/, "").trim() || "\u0000"))) out.push({ go: ["rd", { rd: r.id }], ico: "💰", p, title: `${p.name} – ${rdName(r)}`, sub: `${rupee(r.monthly_amount)}/month`, st: statusOf(r) }); }
     for (const l of loans) { const p = pById.get(l.person_id); if (!p) continue;
@@ -2396,6 +2422,142 @@ function personStatementHtml(p) {
     (loansByPerson.get(p.id) || []).map(l => '<div style="page-break-before:always"></div>' + loanStatementHtml(l)).join("");
 }
 
+/* =====================================================================
+   INSIGHTS: customer rating, monthly collection target, cash-flow forecast
+   ===================================================================== */
+// ---------- Customer rating (from payment history) ----------
+function personRating(pid) {
+  const today = todayDate(); let onTime = 0, late = 0, lateDays = 0, overdue = 0;
+  const scan = (st, closed) => {
+    for (const i of st.inst) {
+      if (st.notNeeded?.has(i.month)) continue;
+      const pm = st.paid.get(i.month);
+      if (pm) { const d = Math.round((parseYmd(pm.paid_on) - i.due) / DAY); if (d > 0) { late++; lateDays += d; } else onTime++; }
+      else if (!closed && i.due < today) overdue++;
+    }
+  };
+  (rdsByPerson.get(pid) || []).forEach(r => scan(statusOf(r), !!r.closed_on));
+  (loansByPerson.get(pid) || []).forEach(l => scan(loanSt(l), !!l.closed_on));
+  const paid = onTime + late;
+  if (!paid && !overdue) return { label: "New", score: null, onTime, late, overdue, avgLate: 0 };
+  const avgLate = late ? Math.round(lateDays / late) : 0;
+  let score = 100 - (paid ? late / paid * 45 : 0) - Math.min(avgLate, 30) * 0.6 - overdue * 18;
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  const label = score >= 85 ? "Excellent" : score >= 65 ? "Good" : score >= 40 ? "Watch" : "Risky";
+  return { label, score, onTime, late, overdue, avgLate };
+}
+const RATE_STYLE = { Excellent: ["#dcfce7", "#15803d", "⭐⭐⭐"], Good: ["#dbeafe", "#1d4ed8", "⭐⭐"], Watch: ["#fef3c7", "#b45309", "⚠️"], Risky: ["#fee2e2", "#b91c1c", "⛔"], New: ["#f1f5f9", "#475569", "🆕"] };
+function ratingBadge(rt, withScore) {
+  const [bg, fg, ic] = RATE_STYLE[rt.label];
+  return `<span class="badge rating" style="background:${bg};color:${fg}" title="On time ${rt.onTime} · late ${rt.late} · overdue ${rt.overdue}">${ic} ${rt.label}${withScore && rt.score != null ? ` · ${rt.score}/100` : ""}</span>`;
+}
+function ratingDetail(rt) {
+  if (rt.label === "New") return "No payment history yet.";
+  return `${rt.onTime} on time · ${rt.late} late${rt.late ? ` (avg ${rt.avgLate} day${rt.avgLate !== 1 ? "s" : ""})` : ""} · ${rt.overdue} overdue now`;
+}
+
+// ---------- Monthly collection target ----------
+let targets = new Map();
+function collectedIn(key) {
+  const inM = (d) => d && d.startsWith(key);
+  return payments.filter(p => inM(p.paid_on)).reduce((s, p) => s + Number(p.amount), 0)
+    + loanPays.filter(p => inM(p.paid_on)).reduce((s, p) => s + Number(p.amount), 0)
+    + prinPays.filter(p => inM(p.paid_on)).reduce((s, p) => s + Number(p.amount), 0);
+}
+function expectedIn(y, m) { return Math.round(calItems(y, m).reduce((s, x) => s + x.amt, 0)); }
+function targetCard() {
+  const t0 = todayDate(), key = ymd(t0).slice(0, 7), tg = targets.get(key + "-01");
+  const got = collectedIn(key), exp = expectedIn(t0.getFullYear(), t0.getMonth());
+  const daysLeft = new Date(t0.getFullYear(), t0.getMonth() + 1, 0).getDate() - t0.getDate();
+  if (!tg) return `<div class="card target"><div class="row" style="border:none;padding:0"><div class="info"><h2 style="margin:0">🎯 ${MONTHS[t0.getMonth()]} collection target</h2>
+      <div class="muted">No target set. Expected dues this month: <b>${rupee(exp)}</b> · collected so far ${rupee(got)}</div></div>
+      <button class="primary small" data-target="${exp}">Set target</button></div></div>`;
+  const pct = got / Number(tg) * 100, left = Math.max(0, Number(tg) - got), done = pct >= 100;
+  return `<div class="card target${done ? " hit" : ""}"><div class="row" style="border:none;padding:0"><div class="info">
+      <h2 style="margin:0">🎯 ${MONTHS[t0.getMonth()]} target: ${rupee(tg)} ${done ? "🎉" : ""}</h2>
+      <div class="muted">${done ? `Target reached! Collected ${rupee(got)}.` : `Collected <b>${rupee(got)}</b> · <b>${rupee(left)}</b> to go · ${daysLeft} day${daysLeft !== 1 ? "s" : ""} left`}</div></div>
+      <div class="tpct">${Math.round(pct)}%</div><button class="small" data-target="${tg}">Edit</button></div>
+    ${progBar(pct, `Expected dues this month ${rupee(exp)}`, done ? "Done ✓" : `${rupee(left)} left`, done)}</div>`;
+}
+async function setTarget(suggest) {
+  const t0 = todayDate(), month = ymd(new Date(t0.getFullYear(), t0.getMonth(), 1));
+  const v = prompt(`Collection target for ${MONTHS[t0.getMonth()]} ${t0.getFullYear()} (₹).\nTip: expected dues this month are ${rupee(expectedIn(t0.getFullYear(), t0.getMonth()))}. Leave empty to remove the target.`, suggest || "");
+  if (v === null) return;
+  const amt = Number(String(v).replace(/[₹,\s]/g, ""));
+  const { error } = !amt ? await sb.from("collection_targets").delete().eq("month", month)
+    : await sb.from("collection_targets").upsert({ month, amount: amt, updated_at: new Date().toISOString() });
+  if (error) return showToast(error.message, true);
+  showToast(amt ? "Target saved 🎯" : "Target removed"); await loadData();
+}
+
+// ---------- Cash-flow forecast (next 6 months) ----------
+function cashInHand() {
+  const rdBal = payments.reduce((s, p) => s + Number(p.amount), 0) - rds.reduce((s, r) => s + Number(r.advance_amount || 0) + Number(r.payout || 0), 0);
+  const lnBal = loanPays.reduce((s, p) => s + Number(p.amount), 0) + prinPays.reduce((s, p) => s + Number(p.amount), 0)
+    + loans.reduce((s, l) => s + Number(l.settlement || 0) - (Number(l.principal) - Number(l.processing_fee || 0)), 0);
+  return r2(rdBal + lnBal);
+}
+function forecast(n = 6) {
+  const t0 = todayDate(), months = [];
+  for (let k = 0; k < n; k++) { const d = new Date(t0.getFullYear(), t0.getMonth() + k, 1); months.push({ key: ymd(d), d, label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, rdIn: 0, loanIn: 0, overdue: 0, out: 0, closings: [], ioEnds: [] }); }
+  const byKey = new Map(months.map(m => [m.key, m])), pById = new Map(persons.map(p => [p.id, p]));
+  for (const r of rds) {
+    if (r.closed_on) continue;
+    const st = statusOf(r);
+    for (const i of st.unpaid) { const m = byKey.get(i.month); if (m) m.rdIn += Number(r.monthly_amount); else if (i.due < t0) months[0].overdue += Number(r.monthly_amount); }
+    // payout: month after the last instalment (or now if already fully paid)
+    const last = maturity(r), payKey = st.kind === "done" ? months[0].key : ymd(new Date(last.getFullYear(), last.getMonth() + 1, 1));
+    const m = byKey.get(payKey);
+    if (m) { const amt = r2(Number(r.monthly_amount) * r.total_months + Number(r.monthly_amount) - Number(r.advance_amount || 0));
+      m.out += amt; m.closings.push({ p: pById.get(r.person_id), r, amt }); }
+  }
+  for (const l of loans) {
+    if (l.closed_on) continue;
+    const st = loanSt(l), b = loanBalance(l, st);
+    for (const i of st.unpaid) { const ex = b.expect.get(i.month)?.amount || 0, m = byKey.get(i.month); if (m) m.loanIn += ex; else if (i.due < t0) months[0].overdue += ex; }
+    if (isIO(l) && b.principalOut > 0) { const end = ymd(loanEnd(l)), m = byKey.get(end) || (end < months[0].key ? months[0] : null); if (m) { m.loanIn += b.principalOut; m.ioEnds.push({ p: pById.get(l.person_id), l, amt: b.principalOut }); } }
+    if (b.pendingPrincipal > 0) months[0].overdue += b.pendingPrincipal;
+  }
+  let bal = cashInHand();
+  const start = bal;
+  for (const m of months) { m.rdIn = r2(m.rdIn); m.loanIn = r2(m.loanIn); m.overdue = r2(m.overdue); m.out = r2(m.out);
+    m.inTotal = r2(m.rdIn + m.loanIn + m.overdue); m.net = r2(m.inTotal - m.out); bal = r2(bal + m.net); m.bal = bal; }
+  return { months, start };
+}
+function forecastAlert() {
+  const { months } = forecast(3), big = months.filter(m => m.out > 0);
+  if (!big.length) return "";
+  const neg = months.find(m => m.bal < 0);
+  return `<div class="card fc-alert${neg ? " bad" : ""}" data-nav="forecast"><div class="row" style="border:none;padding:0"><div style="font-size:30px">${neg ? "⚠️" : "📈"}</div><div class="info">
+    <b>${neg ? `Cash may fall short in ${neg.label}` : `Upcoming RD payouts`}</b>
+    <div class="muted">${big.map(m => `${m.label}: ${m.closings.length} RD${m.closings.length !== 1 ? "s" : ""} · ${rupee(m.out)}`).join(" · ")}</div></div><span class="link">Forecast ›</span></div></div>`;
+}
+function renderForecast() {
+  const { months, start } = forecast(6), fmtS = (v) => v < 0 ? "− " + rupee(-v) : rupee(v);
+  const short = months.filter(m => m.bal < 0);
+  $("view").innerHTML = `
+    <div class="toolbar"><button data-nav="more">← More</button></div>
+    <div class="card"><h2>📈 Cash-flow forecast – next 6 months</h2>
+      <div class="muted">Based on every active RD and loan: money expected in (instalments, EMIs, overdue amounts) and money going out (RD payouts with bonus, minus advances already given). Starting cash in hand: <b>${fmtS(start)}</b>.</div>
+      ${short.length ? `<div class="fc-warn">⚠️ Cash may go below zero in <b>${short.map(m => m.label).join(", ")}</b>. Plan ahead – keep ${rupee(-Math.min(...short.map(m => m.bal)))} extra ready or collect overdue amounts.</div>`
+        : `<div class="fc-ok">✅ Your expected collections cover all upcoming RD payouts for the next 6 months.</div>`}
+      ${barChart(months.map(m => MONTHS[m.d.getMonth()]), [{ name: "Money in", color: "#22c55e", values: months.map(m => m.inTotal) }, { name: "RD payouts", color: "#ef4444", values: months.map(m => m.out) }], "Expected in vs out")}
+      <div style="overflow:auto"><table class="reptbl" style="min-width:640px"><thead><tr><th>Month</th><th>RD instalments</th><th>Loan EMIs / interest</th><th>Overdue to collect</th><th>RD payouts</th><th>Net</th><th>Cash after</th></tr></thead>
+      <tbody>${months.map(m => `<tr><td><b>${m.label}</b></td><td>${rupee(m.rdIn)}</td><td>${rupee(m.loanIn)}</td><td>${m.overdue ? rupee(m.overdue) : "–"}</td>
+        <td style="color:${m.out ? "#dc2626" : ""}">${m.out ? rupee(m.out) : "–"}</td><td style="color:${m.net < 0 ? "#dc2626" : "#16a34a"}">${fmtS(m.net)}</td>
+        <td style="font-weight:700;color:${m.bal < 0 ? "#dc2626" : "#16a34a"}">${fmtS(m.bal)}</td></tr>`).join("")}</tbody></table></div>
+    </div>
+    <div class="card"><h2>🗓️ Upcoming RD closings</h2>
+      ${months.filter(m => m.closings.length || m.ioEnds.length).map(m => `<div class="actday">${m.label} · ${rupee(m.out)}</div>
+        ${m.closings.map(c => `<div class="row">${avatarHtml(c.p, 32)}<div class="info"><span class="link" data-rd="${c.r.id}">${esc(c.p.name)} – RD ${c.r.rd_no}</span>
+          <div class="muted">${rupee(c.r.monthly_amount)} × ${c.r.total_months} + bonus ${rupee(c.r.monthly_amount)}${c.r.advance_amount ? ` − advance ${rupee(c.r.advance_amount)}` : ""}</div></div><b>${rupee(c.amt)}</b></div>`).join("")}
+        ${m.ioEnds.map(c => `<div class="row">${avatarHtml(c.p, 32)}<div class="info"><span class="link" data-loan="${c.l.id}">${esc(c.p.name)} – Loan ${c.l.loan_no}</span><div class="muted">principal to be returned (interest-only loan ends)</div></div><b style="color:#16a34a">+ ${rupee(c.amt)}</b></div>`).join("")}`).join("")
+        || `<div class="empty-in"><div class="ico">🗓️</div>No RDs close in the next 6 months.</div>`}
+      <p class="muted" style="margin-top:10px">Assumes every customer pays on time and each RD is paid out the month after its last instalment with a 1-month bonus. New loans you give are not included.</p>
+    </div>`;
+  applyAvatars();
+}
+
 /* ---------- wiring for More features ---------- */
 $("searchBtn").onclick = openSearch;
 $("sq").addEventListener("input", drawSearch);
@@ -2403,9 +2565,10 @@ $("sres").addEventListener("click", (e) => { const el = e.target.closest("[data-
 $("sres").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.click(); });
 document.addEventListener("keydown", (e) => { if (e.key === "/" && role === "admin" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.querySelector("dialog[open]")) { e.preventDefault(); openSearch(); } });
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-calday],[data-calnav],[data-bkdl],[data-push],[data-pdf-rd],[data-pdf-loan],[data-pdf-person]"); if (!el) return;
+  const el = e.target.closest("[data-target],[data-calday],[data-calnav],[data-bkdl],[data-push],[data-pdf-rd],[data-pdf-loan],[data-pdf-person]"); if (!el) return;
   const d = el.dataset;
-  if (d.calday) { calDay = calDay === +d.calday ? null : +d.calday; render(); }
+  if (d.target !== undefined) setTarget(d.target);
+  else if (d.calday) { calDay = calDay === +d.calday ? null : +d.calday; render(); }
   else if (d.calnav) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(d.calnav), 1); calDay = null; render(); }
   else if (d.bkdl) downloadBackup(d.bkdl, d.fmt);
   else if (d.push === "on") enablePush();

@@ -58,6 +58,52 @@
   .err { color:var(--red); font-size:14px; margin-top:8px; white-space:pre-line; }
   .okmsg { background:#e9f7ef; color:var(--green); padding:10px; border-radius:8px; font-size:14px; }
   .hidden { display:none !important; }
+
+  /* ================= Colourful theme ================= */
+  :root { --blue:#4f46e5; --purple:#9333ea; --pink:#db2777; --teal:#0d9488; --orange:#ea580c;
+          --red:#dc2626; --amber:#d97706; --green:#16a34a; --bg:#f5f3ff; }
+  body { background:linear-gradient(160deg,#eef2ff 0%,#fdf4ff 45%,#ecfeff 100%) fixed; }
+  header { background:linear-gradient(90deg,#4f46e5,#9333ea 55%,#db2777); box-shadow:0 4px 14px rgba(79,70,229,.35); }
+  header h1::before { content:"💰 "; }
+  nav button { border-color:rgba(255,255,255,.5); border-radius:20px; transition:all .15s; }
+  nav button:hover { background:rgba(255,255,255,.18); }
+  nav button.active { background:#fff; color:#6d28d9; font-weight:600; }
+  .primary { background:linear-gradient(90deg,#4f46e5,#7c3aed); border:none; box-shadow:0 2px 6px rgba(79,70,229,.35); }
+  .primary:hover { filter:brightness(1.08); }
+  .danger { background:linear-gradient(90deg,#dc2626,#e11d48); border:none; }
+  .wa { background:linear-gradient(90deg,#16a34a,#22c55e); border:none; }
+  button:hover, .btn:hover { filter:brightness(1.04); }
+  .card { border-radius:16px; box-shadow:0 4px 16px rgba(99,102,241,.10); border-top:4px solid #6366f1; }
+  main > div > .card:nth-of-type(5n+2), #view > .card:nth-of-type(5n+2) { border-top-color:#ec4899; }
+  #view > .card:nth-of-type(5n+3) { border-top-color:#14b8a6; }
+  #view > .card:nth-of-type(5n+4) { border-top-color:#f59e0b; }
+  #view > .card:nth-of-type(5n+5) { border-top-color:#8b5cf6; }
+  h2 { color:#4338ca; }
+  .stat { border-radius:16px; box-shadow:0 4px 14px rgba(0,0,0,.07); position:relative; overflow:hidden; }
+  /* card colour follows the meaning of its number */
+  .stat { background:linear-gradient(135deg,#eef2ff,#e0e7ff) !important; border:none !important; }
+  .stat:has(.n[style*="--green"]) { background:linear-gradient(135deg,#ecfdf5,#bbf7d0) !important; }
+  .stat:has(.n[style*="--red"]) { background:linear-gradient(135deg,#fef2f2,#fecaca) !important; }
+  .stat:has(.n[style*="--amber"]) { background:linear-gradient(135deg,#fffbeb,#fde68a) !important; }
+  .stat:has(.n[style*="6c3fb5"]) { background:linear-gradient(135deg,#faf5ff,#e9d5ff) !important; }
+  .stats > .stat:nth-child(3n+2):not(:has(.n[style])) { background:linear-gradient(135deg,#ecfeff,#cffafe) !important; }
+  .stats > .stat:nth-child(3n):not(:has(.n[style])) { background:linear-gradient(135deg,#fdf2f8,#fbcfe8) !important; }
+  .stat .l { color:#475569; }
+  .rdcard { border-radius:12px; border-left:4px solid #818cf8; background:linear-gradient(90deg,#fafaff,#fff); }
+  .link { color:#4f46e5; }
+  .link:hover { color:#db2777; text-decoration:underline; }
+  .badge { border-radius:20px; }
+  .b-ok { background:#dcfce7; } .b-over { background:#fee2e2; } .b-due { background:#fef3c7; } .b-done { background:#e0e7ff; color:#4338ca; }
+  table th { background:#f5f3ff; color:#6d28d9; }
+  tbody tr:nth-child(even) { background:#fafaff; }
+  tbody tr:hover { background:#f0f9ff; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:#8b5cf6; box-shadow:0 0 0 3px rgba(139,92,246,.2); }
+  dialog { border-top:5px solid #8b5cf6; }
+  #login { border-top:5px solid #8b5cf6; box-shadow:0 10px 40px rgba(124,58,237,.18); }
+  #login h2::before { content:"🔐 "; }
+  .okmsg { background:linear-gradient(90deg,#dcfce7,#ecfdf5); }
+  #idleWarn { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#1e1b4b; color:#fff; padding:12px 16px;
+    border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.3); z-index:50; display:flex; gap:12px; align-items:center; font-size:14px; }
   .rdcard { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; }
   .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; margin-top:8px; }
   .kv div:nth-child(odd) { color:var(--muted); }
@@ -77,8 +123,12 @@
   <nav><button id="logoutBtn">Logout</button></nav>
 </header>
 
+<div id="idleWarn" class="hidden">⏰ You will be logged out in <b id="idleSecs">60</b>s because of no activity.
+  <button class="small" id="idleStay">Stay logged in</button></div>
 <main>
   <div id="login" class="card hidden">
+    <div style="text-align:center;margin-bottom:8px"><div style="font-size:40px">💰</div>
+      <div style="font-size:20px;font-weight:700;background:linear-gradient(90deg,#4f46e5,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent">RD &amp; Loan Tracker</div></div>
     <h2>Login</h2>
     <form id="loginForm">
       <label>Mobile number (customers) or email (admin)</label>
@@ -1501,9 +1551,32 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+/* ---------- Auto logout when idle (15 min) ---------- */
+const IDLE_LIMIT_MS = 15 * 60 * 1000, IDLE_WARN_MS = 60 * 1000;
+const storedActive = () => { try { return Number(localStorage.getItem("rdLastActive") || 0); } catch { return 0; } };
+let lastActive = storedActive();   // time of last use, kept across page reloads
+function markActive() { lastActive = Date.now(); try { localStorage.setItem("rdLastActive", String(lastActive)); } catch {} $("idleWarn").classList.add("hidden"); }
+["click", "keydown", "touchstart", "scroll", "mousemove"].forEach(ev => window.addEventListener(ev, () => { if (Date.now() - lastActive > 5000) markActive(); }, { passive: true }));
+$("idleStay").onclick = (e) => { e.stopPropagation(); markActive(); };
+function idleCheck() {
+  if (!lastUid) { $("idleWarn").classList.add("hidden"); return; }
+  const la = Math.max(lastActive, storedActive());  // activity in other tabs counts too
+  const left = IDLE_LIMIT_MS - (Date.now() - la);
+  if (left <= 0) {
+    $("idleWarn").classList.add("hidden");
+    document.querySelectorAll("dialog[open]").forEach(d => d.close());
+    sb.auth.signOut().then(() => { $("loginErr").textContent = "You were logged out after 15 minutes of no activity. Please log in again."; });
+  } else if (left <= IDLE_WARN_MS) {
+    $("idleSecs").textContent = Math.ceil(left / 1000); $("idleWarn").classList.remove("hidden");
+  } else $("idleWarn").classList.add("hidden");
+}
+setInterval(idleCheck, 1000);
+// returning to the app after a long time (e.g. phone was locked) -> check right away
+document.addEventListener("visibilitychange", () => { if (!document.hidden) idleCheck(); });
+
 /* ---------- Auth ---------- */
 $("loginForm").addEventListener("submit", async (e) => {
-  e.preventDefault(); $("loginErr").textContent = "";
+  e.preventDefault(); $("loginErr").textContent = ""; markActive();
   const id = $("loginId").value.trim();
   const email = id.includes("@") ? id : loginEmail(id);
   if (!id.includes("@") && cleanPhone(id).length !== 10) { $("loginErr").textContent = "Enter your 10-digit mobile number."; return; }
@@ -1514,6 +1587,12 @@ $("logoutBtn").addEventListener("click", () => sb.auth.signOut());
 
 async function onSession(session) {
   const li = !!session;
+  if (li && Date.now() - Math.max(lastActive, storedActive()) > IDLE_LIMIT_MS) {
+    // saved session from long ago (app reopened after idle) -> require login again
+    markActive(); await sb.auth.signOut();
+    $("loginErr").textContent = "You were logged out after 15 minutes of no activity. Please log in again."; return;
+  }
+  if (li) markActive();
   $("login").classList.toggle("hidden", li);
   $("topbar").classList.toggle("hidden", !li);
   $("view").classList.toggle("hidden", !li);

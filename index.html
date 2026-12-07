@@ -236,6 +236,8 @@
   .rating { font-size:11px; vertical-align:middle; }
   body.dark .target, body.dark .fc-alert { background:linear-gradient(120deg,#221f40,#2a1f45) !important; } body.dark .target.hit { background:linear-gradient(120deg,#0f2f25,#1a3a12) !important; }
   body.dark .fc-warn { background:#3b1219; color:#fca5a5; } body.dark .fc-ok { background:#0f2f25; color:#86efac; }
+  .formsec { margin:16px 0 0; padding-top:10px; border-top:1px dashed #ddd6fe; font-weight:700; color:#6d28d9; font-size:14px; }
+  .docrow .docico { font-size:26px; } body.dark .formsec { border-color:#3b3766; color:#c4b5fd; }
   /* ---------- avatars ---------- */
   .avatar { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; font-weight:700; color:#fff;
     background:linear-gradient(135deg,#6366f1,#db2777); background-size:cover; background-position:center; vertical-align:middle;
@@ -265,6 +267,7 @@
   </nav>
   <nav><button id="searchBtn" class="hidden" title="Search (/)">🔍</button><button id="themeBtn" title="Dark / light mode">🌙</button><button id="langBtn" class="hidden" title="Language">ಕನ್ನಡ</button><button id="logoutBtn" data-i18n="Logout">Logout</button></nav>
   <input type="file" id="photoInput" accept="image/*" class="hidden">
+  <input type="file" id="docInput" accept="image/*,application/pdf" multiple class="hidden">
 </header>
 <!-- phone bottom tab bar -->
 <nav id="tabbar" class="hidden">
@@ -416,7 +419,15 @@
       <div><label>EMI due day (same date as loan given) *</label><input id="ln_day" type="number" min="1" max="31" required></div>
       <div><label>Loan account no.</label><input id="ln_acc"></div>
     </div>
-    <label>Notes</label><input id="ln_notes" placeholder="optional, e.g. guarantor, purpose">
+    <label>Notes</label><input id="ln_notes" placeholder="optional, e.g. purpose">
+    <div class="formsec">🤝 Surety (guarantor) – optional</div>
+    <div class="grid2">
+      <div><label>Surety name</label><input id="ln_sname"></div>
+      <div><label>Surety mobile</label><input id="ln_sphone" inputmode="tel"></div>
+      <div><label>Relation to customer</label><input id="ln_srel" placeholder="e.g. brother, friend, employer"></div>
+      <div><label>Surety address</label><input id="ln_saddr"></div>
+    </div>
+    <div class="muted" style="margin-top:6px">📎 After saving, attach the agreement / ID proofs on the loan page.</div>
     <div class="okmsg" id="ln_calc" style="margin-top:12px;white-space:pre-line"></div>
     <div id="loanErr" class="err"></div>
     <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save loan</button></div>
@@ -1085,7 +1096,8 @@ function renderPerson(id) {
           <button class="small" data-rd="${r.id}">Open</button>
         </div></div>`; }).join("") || `<div class="muted">No RDs yet. Click “+ Add RD”.</div>`}
     </div>
-    ${personLoansCard(p)}`;
+    ${personLoansCard(p)}
+    ${docsCard("person", p.id, "Customer documents")}`;
 }
 
 /* ===== Admin: RD page ===== */
@@ -1560,7 +1572,7 @@ function personLoansCard(p) {
     ${pl.map(l => { const st = loanSt(l), c = loanCalc(l), b = loanBalance(l, st); return `
       <div class="rdcard" style="${stripe(st.kind)}"><div class="row" style="border:none;padding:0">
         <div class="info"><div class="link" data-loan="${l.id}">${esc(loanName(l))}</div>
-          <div class="muted">${isIO(l) ? "Interest-only · " : ""}${rupee(l.principal)} at ${l.rate_pct}%/month · ${l.closed_on ? "" : `next ${isIO(l) ? "interest" : "EMI"} ${rupee(b.nextAmt)} · `}${l.months} months · paid ${st.paidCount}/${st.total} · balance ${rupee(b.dueLeft)}${b.pendingPrincipal > 0 ? ` · <b style="color:var(--red)">pending principal ${rupee(b.pendingPrincipal)}</b>` : ""}</div>${loanProg(l, b)}</div>
+          <div class="muted">${l.surety_name ? `🤝 ${esc(l.surety_name)} · ` : ""}${isIO(l) ? "Interest-only · " : ""}${rupee(l.principal)} at ${l.rate_pct}%/month · ${l.closed_on ? "" : `next ${isIO(l) ? "interest" : "EMI"} ${rupee(b.nextAmt)} · `}${l.months} months · paid ${st.paidCount}/${st.total} · balance ${rupee(b.dueLeft)}${b.pendingPrincipal > 0 ? ` · <b style="color:var(--red)">pending principal ${rupee(b.pendingPrincipal)}</b>` : ""}</div>${loanProg(l, b)}</div>
         ${badge(st)}${lateBadge(st)}
         ${st.kind === "done" ? `<button class="small primary" data-close-loan="${l.id}">Close loan</button>` : st.kind === "princ" ? `<button class="small primary" data-prin-loan="${l.id}">Receive principal</button>` : st.kind !== "closed" ? `<button class="small" data-pay-loan="${l.id}">Mark paid</button>` : ""}
         <button class="small" data-loan="${l.id}">Open</button>
@@ -1691,6 +1703,8 @@ function renderLoan(id) {
         <button class="danger" data-del-loan="${l.id}">Delete loan</button>
       </div>
     </div>
+    ${suretyCard(l)}
+    ${docsCard("loan", l.id, "Loan documents")}
     <div class="card"><h2>${isIO(l) ? "Monthly interest schedule" : "EMI schedule"}</h2>${loanTable(l, st, true)}</div>`;
 }
 
@@ -1825,6 +1839,7 @@ function openLoanDlg(l, personId) {
   $("ln_fee").value = l?.processing_fee ?? 0; $("ln_given").value = l?.given_on || ymd(today);
   if (l) { $("ln_start").value = l.start_date.slice(0, 7); $("ln_day").value = l.due_day; }
   else syncLoanDates(); $("ln_acc").value = l?.account_no || ""; $("ln_notes").value = l?.notes || "";
+  $("ln_sname").value = l?.surety_name || ""; $("ln_sphone").value = l?.surety_phone || ""; $("ln_srel").value = l?.surety_relation || ""; $("ln_saddr").value = l?.surety_address || "";
   $("loanErr").textContent = ""; updLoanCalc(); $("loanDlg").showModal();
 }
 $("loanForm").addEventListener("submit", async (e) => {
@@ -1833,7 +1848,8 @@ $("loanForm").addEventListener("submit", async (e) => {
   if (!pid) { $("loanErr").textContent = "Select a customer."; return; }
   const rec = { loan_type: $("ln_type").value, principal: Number($("ln_amt").value), rate_pct: Number($("ln_rate").value), months: Number($("ln_months").value),
     processing_fee: Number($("ln_fee").value || 0), given_on: $("ln_given").value, start_date: $("ln_start").value + "-01",
-    due_day: Number($("ln_day").value), account_no: $("ln_acc").value.trim() || null, notes: $("ln_notes").value.trim() || null };
+    due_day: Number($("ln_day").value), account_no: $("ln_acc").value.trim() || null, notes: $("ln_notes").value.trim() || null,
+    surety_name: $("ln_sname").value.trim() || null, surety_phone: $("ln_sphone").value.trim() || null, surety_relation: $("ln_srel").value.trim() || null, surety_address: $("ln_saddr").value.trim() || null };
   if (rec.processing_fee >= rec.principal) { $("loanErr").textContent = "Processing fee must be less than the loan amount."; return; }
   let res;
   if (id) res = await sb.from("loans").update(rec).eq("id", id).select().single();
@@ -1871,10 +1887,10 @@ $("loanCloseForm").addEventListener("submit", async (e) => {
 function setupLoanExport() {
   const pById = new Map(persons.map(p => [p.id, p]));
   $("expLoan").onclick = () => {
-    const rows = [["Name","Mobile","Loan","Type","Account","Loan Amount","Rate %/month","Months","Processing Fee","Given On","First EMI","Next Amount","Total Payable (plan)","Months Paid","Late","Pending Months","Amount Paid","Principal Repaid","Principal Outstanding","Pending Principal","Balance","Status","Closed On","Settlement"]];
+    const rows = [["Name","Mobile","Loan","Type","Surety","Surety Mobile","Account","Loan Amount","Rate %/month","Months","Processing Fee","Given On","First EMI","Next Amount","Total Payable (plan)","Months Paid","Late","Pending Months","Amount Paid","Principal Repaid","Principal Outstanding","Pending Principal","Balance","Status","Closed On","Settlement"]];
     for (const l of loans) {
       const p = pById.get(l.person_id), st = loanSt(l), c = loanCalc(l), b = loanBalance(l, st);
-      rows.push([p?.name, p?.phone, "Loan " + l.loan_no, isIO(l) ? "Interest-only" : "EMI", l.account_no || "", l.principal, l.rate_pct, l.months, l.processing_fee, l.given_on, l.start_date.slice(0, 7),
+      rows.push([p?.name, p?.phone, "Loan " + l.loan_no, isIO(l) ? "Interest-only" : "EMI", l.surety_name || "", l.surety_phone || "", l.account_no || "", l.principal, l.rate_pct, l.months, l.processing_fee, l.given_on, l.start_date.slice(0, 7),
         l.closed_on ? "" : b.nextAmt, c.totalPayable, st.paidCount, st.late.length, st.overdue.length, st.paidAmt, b.repaid, b.principalOut, b.pendingPrincipal, b.dueLeft,
         {done:"Ready to close",closed:"Closed",over:"Overdue",due:"Due this month",ok:"Up to date",princ:"Principal pending"}[st.kind], l.closed_on || "", l.settlement ?? ""]);
     }
@@ -2408,7 +2424,8 @@ function loanStatementHtml(l) {
   const prin = (prinByLoan.get(l.id) || []);
   return `<h2>Loan Statement – ${esc(loanName(l))}</h2>
     <div class="kv"><div>Customer</div><div><b>${esc(p.name)}</b> · ${esc(p.phone)}</div><div>Loan amount</div><div>${rupee(l.principal)} given on ${fmtDate(parseYmd(l.given_on))}${Number(l.processing_fee) ? ` (fee ${rupee(l.processing_fee)})` : ""}</div>
-      <div>Type</div><div>${isIO(l) ? "Interest-only (principal at end)" : "EMI – fixed principal + interest"}</div><div>Interest</div><div>${l.rate_pct}% per month on outstanding principal</div>
+      <div>Type</div><div>${isIO(l) ? "Interest-only (principal at end)" : "EMI – fixed principal + interest"}</div>
+      ${l.surety_name ? `<div>Surety</div><div>${esc(l.surety_name)}${l.surety_relation ? " (" + esc(l.surety_relation) + ")" : ""}${l.surety_phone ? " · " + esc(l.surety_phone) : ""}</div>` : ""}<div>Interest</div><div>${l.rate_pct}% per month on outstanding principal</div>
       <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))} (${l.months} months, due on ${ord(l.due_day)})</div>
       <div>Paid so far</div><div><b>${rupee(st.paidAmt + b.repaid)}</b></div>
       <div>Principal outstanding</div><div><b>${rupee(b.principalOut)}</b></div>${l.closed_on ? `<div>Closed on</div><div>${fmtDate(parseYmd(l.closed_on))}</div>` : `<div>Balance to pay</div><div><b>${rupee(b.dueLeft)}</b></div>`}</div>
@@ -2556,6 +2573,83 @@ function renderForecast() {
       <p class="muted" style="margin-top:10px">Assumes every customer pays on time and each RD is paid out the month after its last instalment with a 1-month bonus. New loans you give are not included.</p>
     </div>`;
   applyAvatars();
+}
+
+/* ---------- Documents (private storage bucket "documents") ---------- */
+const docCache = new Map();   // prefix -> [{name, size, created}]
+const docPrefix = (kind, id) => `${kind}/${id}`;
+function docsCard(kind, id, title) {
+  const pre = docPrefix(kind, id);
+  setTimeout(() => loadDocs(pre), 0);
+  return `<div class="card"><div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">📎 ${title}</h2>
+      <button class="primary small" data-doc-add="${pre}">+ Attach files</button></div>
+    <div class="muted">Agreement, ID proofs, cheques, surety documents… (photos or PDF, up to 10 MB each). Private – only admins can see them.</div>
+    <div id="docs_${pre.replace(/\W/g, "_")}" style="margin-top:8px"><div class="sk" style="width:60%"></div></div></div>`;
+}
+async function loadDocs(pre, force) {
+  const el = $(`docs_${pre.replace(/\W/g, "_")}`); if (!el) return;
+  if (force || !docCache.has(pre)) {
+    const { data, error } = await sb.storage.from("documents").list(pre, { limit: 200, sortBy: { column: "created_at", order: "desc" } });
+    if (error) { el.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+    docCache.set(pre, (data || []).filter(f => f.id));
+  }
+  const files = docCache.get(pre);
+  el.innerHTML = files.length ? files.map(f => { const nice = f.name.replace(/^\d+-/, ""), isPdf = /\.pdf$/i.test(f.name);
+      return `<div class="row docrow"><div class="docico">${isPdf ? "📄" : "🖼️"}</div><div class="info"><span class="link" data-doc-open="${esc(pre + "/" + f.name)}">${esc(nice)}</span>
+        <div class="muted">${f.metadata?.size ? (f.metadata.size / 1024 > 1024 ? (f.metadata.size / 1048576).toFixed(1) + " MB" : Math.round(f.metadata.size / 1024) + " KB") : ""}${f.created_at ? " · " + fmtDate(new Date(f.created_at)) : ""}</div></div>
+        <button class="small" data-doc-open="${esc(pre + "/" + f.name)}">View</button><button class="small" data-doc-del="${esc(pre + "/" + f.name)}">🗑</button></div>`; }).join("")
+    : `<div class="empty-in" style="padding:8px"><div class="ico">📎</div>No files attached yet.</div>`;
+}
+let docTarget = null;
+function pickDocs(pre) { docTarget = pre; $("docInput").value = ""; $("docInput").click(); }
+async function shrinkIfBig(file) {   // big phone photos -> max 1800px JPEG
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.5 * 1048576) return file;
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch { return file; }
+}
+$("docInput").addEventListener("change", async () => {
+  const files = [...$("docInput").files]; if (!files.length || !docTarget) return;
+  const pre = docTarget; let ok = 0;
+  for (const f0 of files) {
+    showToast(`Uploading ${ok + 1} of ${files.length}…`);
+    const f = await shrinkIfBig(f0);
+    if (f.size > 10 * 1048576) { showToast(`${f0.name} is larger than 10 MB`, true); continue; }
+    const safe = f.name.replace(/[^\w.\-]+/g, "_").slice(-80);
+    const { error } = await sb.storage.from("documents").upload(`${pre}/${Date.now()}-${safe}`, f, { contentType: f.type || "application/octet-stream" });
+    if (error) showToast(`${f0.name}: ${error.message}`, true); else ok++;
+  }
+  if (ok) showToast(`${ok} file${ok > 1 ? "s" : ""} attached ✓`);
+  loadDocs(pre, true);
+});
+async function openDoc(path) {
+  const w = window.open("", "_blank");
+  const { data, error } = await sb.storage.from("documents").createSignedUrl(path, 300);
+  if (error) { w?.close(); return showToast(error.message, true); }
+  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+}
+async function deleteDoc(path) {
+  if (!confirm(`Delete "${path.split("/").pop().replace(/^\d+-/, "")}"? This cannot be undone.`)) return;
+  const { error } = await sb.storage.from("documents").remove([path]);
+  if (error) return showToast(error.message, true);
+  showToast("File deleted"); loadDocs(path.split("/").slice(0, 2).join("/"), true);
+}
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-doc-add],[data-doc-open],[data-doc-del]"); if (!el) return;
+  const d = el.dataset;
+  if (d.docAdd) pickDocs(d.docAdd); else if (d.docOpen) openDoc(d.docOpen); else if (d.docDel) deleteDoc(d.docDel);
+});
+function suretyCard(l) {
+  if (!l.surety_name) return `<div class="card"><div class="row" style="border:none;padding:0"><h2 class="info" style="margin:0">🤝 Surety (guarantor)</h2>
+    <button class="small" data-edit-loan="${l.id}">+ Add surety</button></div><div class="muted">No surety added for this loan.</div></div>`;
+  return `<div class="card"><div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">🤝 Surety (guarantor)</h2><button class="small" data-edit-loan="${l.id}">Edit</button></div>
+    <div class="kv" style="margin-top:0"><div>Name</div><div><b>${esc(l.surety_name)}</b>${l.surety_relation ? ` (${esc(l.surety_relation)})` : ""}</div>
+      ${l.surety_phone ? `<div>Mobile</div><div>${esc(l.surety_phone)} · <a class="link" href="tel:${esc(l.surety_phone)}">📞 Call</a></div>` : ""}
+      ${l.surety_address ? `<div>Address</div><div>${esc(l.surety_address)}</div>` : ""}</div></div>`;
 }
 
 /* ---------- wiring for More features ---------- */

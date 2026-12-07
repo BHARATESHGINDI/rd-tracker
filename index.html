@@ -205,6 +205,28 @@
   body.dark .b-ok { background:#14532d; color:#86efac; } body.dark .b-over { background:#5c1a24; color:#fca5a5; } body.dark .b-due { background:#5a3d0c; color:#fcd34d; }
   body.dark .b-done { background:#312e81; color:#c7d2fe; } body.dark .b-grey { background:#334155; color:#cbd5e1; } body.dark .b-late { background:#5a2a0c; color:#fdba74; } body.dark .b-adv { background:#45206b; color:#e9d5ff; }
   #themeBtn, #langBtn { min-width:40px; }
+  /* ---------- More: tiles, calendar, activity, report ---------- */
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:14px; }
+  .tile { background:#fff; border-radius:16px; padding:18px; cursor:pointer; box-shadow:0 4px 16px rgba(99,102,241,.12); display:flex; flex-direction:column; gap:4px; transition:transform .15s, box-shadow .15s; }
+  .tile:hover { transform:translateY(-3px); box-shadow:0 10px 26px rgba(99,102,241,.22); }
+  .tile .ti { font-size:32px; } .tile b { font-size:16px; color:#4338ca; } .tile span { font-size:13px; color:#64748b; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cw { text-align:center; font-size:11px; color:#94a3b8; font-weight:600; padding:4px 0; }
+  .cd { min-height:78px; border-radius:10px; background:#faf9ff; border:1px solid #ede9fe; padding:4px; cursor:pointer; overflow:hidden; transition:background .15s; }
+  .cd:hover { background:#f3f0ff; } .cd.empty { background:none; border:none; cursor:default; }
+  .cd.today { border:2px solid #8b5cf6; } .cd.sel { background:#ede9fe; border-color:#7c3aed; }
+  .cd .dn { font-size:12px; font-weight:700; color:#4338ca; }
+  .cd .chip { font-size:10px; color:#fff; border-radius:6px; padding:1px 4px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cd .more { font-size:10px; color:#64748b; } .cd .dots { display:none; gap:2px; flex-wrap:wrap; margin-top:3px; } .cd .dots i { width:7px; height:7px; border-radius:50%; }
+  .calleg { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:#64748b; margin-bottom:8px; } .calleg i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; }
+  @media (max-width:600px) { .cd { min-height:48px; } .cd .chip, .cd .more { display:none; } .cd .dots { display:flex; } }
+  .actday { font-weight:700; color:#6d28d9; margin:14px 0 4px; font-size:13px; }
+  .actrow { display:flex; gap:10px; align-items:flex-start; padding:7px 0; border-top:1px solid var(--line); font-size:14px; }
+  .actt { color:#94a3b8; font-size:12px; min-width:40px; padding-top:2px; }
+  .reptbl { font-size:13px; min-width:760px; } .reptbl tr.tot td { font-weight:700; background:#f5f3ff; }
+  body.dark .tile { background:#1c1a33; } body.dark .tile b { color:#c4b5fd; }
+  body.dark .cd { background:#211e3d; border-color:#2e2a4a; } body.dark .cd.sel { background:#2e2560; } body.dark .cd .dn { color:#c4b5fd; }
+  body.dark .reptbl tr.tot td { background:#26224a; }
   /* ---------- avatars ---------- */
   .avatar { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; font-weight:700; color:#fff;
     background:linear-gradient(135deg,#6366f1,#db2777); background-size:cover; background-position:center; vertical-align:middle;
@@ -226,13 +248,13 @@
     <button data-nav="dashboard" class="active">RD Dashboard</button>
     <button data-nav="loans">Loans</button>
     <button data-nav="persons">Customers</button>
-    <button data-nav="export">Export</button>
+    <button data-nav="more">More</button>
   </nav>
   <nav id="custNav" class="hidden cust-nav">
     <button data-cnav="home" class="active" data-i18n="My RDs & Loans">My RDs &amp; Loans</button>
     <button data-cnav="profile" data-i18n="My Profile">My Profile</button>
   </nav>
-  <nav><button id="themeBtn" title="Dark / light mode">🌙</button><button id="langBtn" class="hidden" title="Language">ಕನ್ನಡ</button><button id="logoutBtn" data-i18n="Logout">Logout</button></nav>
+  <nav><button id="searchBtn" class="hidden" title="Search (/)">🔍</button><button id="themeBtn" title="Dark / light mode">🌙</button><button id="langBtn" class="hidden" title="Language">ಕನ್ನಡ</button><button id="logoutBtn" data-i18n="Logout">Logout</button></nav>
   <input type="file" id="photoInput" accept="image/*" class="hidden">
 </header>
 <!-- phone bottom tab bar -->
@@ -241,7 +263,7 @@
     <button data-nav="dashboard" class="active"><span>🏠</span>RD</button>
     <button data-nav="loans"><span>💳</span>Loans</button>
     <button data-nav="persons"><span>👥</span>Customers</button>
-    <button data-nav="export"><span>⬇️</span>Export</button>
+    <button data-nav="more"><span>☰</span>More</button>
   </div>
   <div id="tabCust" class="cust-nav hidden">
     <button data-cnav="home" class="active"><span>🏠</span><i data-i18n="My RDs & Loans">My RDs &amp; Loans</i></button>
@@ -434,6 +456,14 @@
   </form>
 </dialog>
 
+<!-- Search -->
+<dialog id="searchDlg">
+  <h2>🔍 Search everything</h2>
+  <input id="sq" placeholder="Name, mobile, account no. or amount…" autocomplete="off">
+  <div id="sres" style="max-height:60vh;overflow:auto;margin-top:8px"></div>
+  <div class="actions"><button type="button" data-close>Close</button></div>
+</dialog>
+
 <!-- Quick collect -->
 <dialog id="collectDlg">
   <h2>💵 Collect a payment</h2>
@@ -546,6 +576,13 @@ const KN = {
   "Nothing to pay right now. Thank you!": "ಈಗ ಏನೂ ಪಾವತಿಸಬೇಕಿಲ್ಲ. ಧನ್ಯವಾದಗಳು!", "Total to pay now": "ಈಗ ಪಾವತಿಸಬೇಕಾದ ಒಟ್ಟು",
   "No RDs or loans yet.": "ಇನ್ನೂ ಯಾವುದೇ RD ಅಥವಾ ಸಾಲ ಇಲ್ಲ.", "No details found for your login. Please contact your agent.": "ನಿಮ್ಮ ಲಾಗಿನ್‌ಗೆ ವಿವರಗಳು ಸಿಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಏಜೆಂಟ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಿ.",
   "Principal to return": "ಹಿಂದಿರುಗಿಸಬೇಕಾದ ಅಸಲು", "Interest": "ಬಡ್ಡಿ",
+  "Passbook PDF": "ಪಾಸ್‌ಬುಕ್ PDF", "Statement PDF": "ಸ್ಟೇಟ್‌ಮೆಂಟ್ PDF", "Notifications": "ಅಧಿಸೂಚನೆಗಳು",
+  "Turn on notifications": "ಅಧಿಸೂಚನೆ ಆನ್ ಮಾಡಿ", "Send test": "ಪರೀಕ್ಷೆ ಕಳುಹಿಸಿ", "Turn off": "ಆಫ್ ಮಾಡಿ",
+  "✅ Notifications are ON on this phone.": "✅ ಈ ಫೋನ್‌ನಲ್ಲಿ ಅಧಿಸೂಚನೆಗಳು ಆನ್ ಆಗಿವೆ.",
+  "Get a notification on this phone for payment reminders (1st of every month) and receipts.": "ಪಾವತಿ ಜ್ಞಾಪನೆ (ಪ್ರತಿ ತಿಂಗಳ 1ನೇ ದಿನಾಂಕ) ಮತ್ತು ರಸೀದಿಗಳಿಗಾಗಿ ಈ ಫೋನ್‌ನಲ್ಲಿ ಅಧಿಸೂಚನೆ ಪಡೆಯಿರಿ.",
+  "Notifications are blocked for this site. Allow them in your browser/phone settings, then try again.": "ಈ ಸೈಟ್‌ಗೆ ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ. ಫೋನ್ ಸೆಟ್ಟಿಂಗ್‌ನಲ್ಲಿ ಅನುಮತಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "This browser does not support notifications. On iPhone, add the app to the Home Screen first and open it from there.": "ಈ ಬ್ರೌಸರ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ. iPhone ನಲ್ಲಿ ಮೊದಲು ಆಪ್ ಅನ್ನು ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ಗೆ ಸೇರಿಸಿ.",
+  "Notifications are on ✓": "ಅಧಿಸೂಚನೆಗಳು ಆನ್ ✓", "Notifications turned off": "ಅಧಿಸೂಚನೆಗಳು ಆಫ್", "Test notification sent": "ಪರೀಕ್ಷಾ ಅಧಿಸೂಚನೆ ಕಳುಹಿಸಲಾಗಿದೆ",
 };
 // t("text {x}", {x: 1}) -> translated text (customers only; admin screens stay English)
 function t(s, v = {}) {
@@ -726,7 +763,8 @@ function go(v, opts = {}) {
   if ("rd" in opts) curRd = opts.rd;
   if ("loan" in opts) curLoan = opts.loan;
   document.querySelectorAll(".admin-nav [data-nav]").forEach(b => b.classList.toggle("active",
-    b.dataset.nav === v || ((v === "person" || v === "rd") && b.dataset.nav === "persons") || (v === "loan" && b.dataset.nav === "loans")));
+    b.dataset.nav === v || ((v === "person" || v === "rd") && b.dataset.nav === "persons") || (v === "loan" && b.dataset.nav === "loans")
+    || (["calendar", "reports", "activity", "backups", "notify", "export"].includes(v) && b.dataset.nav === "more")));
   render();
 }
 let lastViewKey = "";
@@ -740,6 +778,12 @@ function render() {
   else if (view === "loans") renderLoanDashboard();
   else if (view === "loan") renderLoan(curLoan);
   else if (view === "export") renderExport();
+  else if (view === "more") renderMore();
+  else if (view === "calendar") renderCalendar();
+  else if (view === "reports") renderReports();
+  else if (view === "activity") { if (key !== lastViewKey || !actRows) renderActivity(); }
+  else if (view === "backups") { if (key !== lastViewKey) renderBackups(); }
+  else if (view === "notify") renderNotify();
   if (key !== lastViewKey) {            // animate only when switching pages, not on data refresh
     lastViewKey = key;
     const v = $("view"); v.classList.remove("anim"); void v.offsetWidth; v.classList.add("anim");
@@ -828,7 +872,7 @@ function renderCustomerHome() {
             ${r.advance_amount ? `<div>${t("Less advance")}</div><div>− ${rupee(r.advance_amount)}</div>` : ""}
             <div>${t("Total received")}</div><div><b>${rupee(r.payout)}</b></div>` : ""}
         </div>
-        <div class="actions left"><button class="small" data-toggle="t_${r.id}" data-label-hide="${t("Hide all months")}">${t("Show all months")}</button></div>
+        <div class="actions left"><button class="small" data-toggle="t_${r.id}" data-label-hide="${t("Hide all months")}">${t("Show all months")}</button><button class="small" data-pdf-rd="${r.id}">📄 ${t("Passbook PDF")}</button></div>
         <div id="t_${r.id}" class="hidden" style="margin-top:8px">${instalmentTable(r, st, false)}</div>
       </div>`).join("")}
     ${customerLoansHtml(me)}
@@ -999,6 +1043,7 @@ function renderPerson(id) {
         ${items.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLinkText(p.phone, reminderText(p, items))}">Send WhatsApp reminder</a>` : ""}
         <button data-edit-person="${p.id}">Edit</button>
         <button data-photo="${p.id}">📷 ${photoUrls.get(p.id) ? "Change photo" : "Add photo"}</button>
+        <button data-pdf-person="${p.id}">📄 Full statement</button>
         <button class="danger" data-del-person="${p.id}">Delete customer</button>
       </div>
     </div>
@@ -1053,6 +1098,7 @@ function renderRd(id) {
           ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLinkText(p.phone, closeText(p, r))}">Send closing details on WhatsApp</a>
              <button data-reopen-rd="${r.id}">Undo close</button>`
           : `<button class="primary" data-close-rd="${r.id}">Close RD</button><button data-edit-rd="${r.id}">Edit RD</button>`}
+        <button data-pdf-rd="${r.id}">📄 ${r.closed_on ? "Passbook + certificate" : "Passbook PDF"}</button>
         <button class="danger" data-del-rd="${r.id}">Delete RD</button>
       </div>
     </div>
@@ -1071,7 +1117,7 @@ function renderRd(id) {
 
 /* ===== Admin: export ===== */
 function renderExport() {
-  $("view").innerHTML = `<div class="card"><h2>Export to Excel</h2>
+  $("view").innerHTML = `<div class="toolbar"><button data-nav="more">← More</button></div><div class="card"><h2>Export to Excel</h2>
     <p class="muted">Downloads CSV files that open in Excel. Keep a copy every month as a backup.</p>
     <div class="actions left"><button class="primary" id="expRd">All RDs summary</button><button class="primary" id="expPay">All payments</button>
       <button class="primary" id="expLoan">All loans summary</button><button class="primary" id="expLoanPay">All loan EMI payments</button></div></div>`;
@@ -1200,6 +1246,7 @@ $("payForm").addEventListener("submit", async (e) => {
   await loadData();   // refresh totals first so the receipt shows updated "paid so far"
   const r = isLoan ? loans.find(x => x.id === saved.loan_id) : rds.find(x => x.id === saved.rd_id), p = persons.find(x => x.id === r.person_id);
   const txt = isLoan ? loanReceiptText(p, r, saved) : receiptText(p, r, saved);
+  notifyPayment(isLoan ? "loan" : "rd", saved.id);
   $("payDoneMsg").textContent = txt;
   $("payShareWa").href = waLinkText(p.phone, txt);
   $("payForm").classList.add("hidden"); $("payDone").classList.remove("hidden");
@@ -1526,7 +1573,7 @@ function customerLoansHtml(me) {
         ${st.next && !l.closed_on ? `<div>${t("Next EMI")}</div><div>${fmtDate(st.next.due)}</div>` : ""}
         ${l.closed_on ? `<div>${t("Closed on")}</div><div>${fmtDate(parseYmd(l.closed_on))}</div>` : `<div>${t("Balance to pay")}</div><div><b>${rupee(b.dueLeft)}</b></div>`}
       </div>
-      <div class="actions left"><button class="small" data-toggle="lt_${l.id}" data-label-hide="${t("Hide all EMIs")}">${t("Show all EMIs")}</button></div>
+      <div class="actions left"><button class="small" data-toggle="lt_${l.id}" data-label-hide="${t("Hide all EMIs")}">${t("Show all EMIs")}</button><button class="small" data-pdf-loan="${l.id}">📄 ${t("Statement PDF")}</button></div>
       <div id="lt_${l.id}" class="hidden" style="margin-top:8px">${loanTable(l, st, false)}</div>
     </div>`; }).join("");
 }
@@ -1584,6 +1631,7 @@ $("prinForm").addEventListener("submit", async (e) => {
   if (error) { $("prinErr").textContent = error.message; return; }
   await loadData();
   const l2 = loans.find(x => x.id === saved.loan_id), p = persons.find(x => x.id === l2.person_id), txt = prinReceiptText(p, l2, saved);
+  notifyPayment("principal", saved.id);
   $("prinDoneMsg").textContent = txt; $("prinShareWa").href = waLinkText(p.phone, txt);
   $("prinForm").classList.add("hidden"); $("prinDone").classList.remove("hidden");
   if (!$("prinDlg").open) $("prinDlg").showModal();
@@ -1622,6 +1670,7 @@ function renderLoan(id) {
         <a class="btn wa" target="_blank" rel="noopener" href="${waLinkText(p.phone, l.closed_on ? loanCloseText(p, l) : loanGivenText(p, l))}">${l.closed_on ? "Send closing details" : "Send loan details"}</a>
         ${l.closed_on ? `<button data-reopen-loan="${l.id}">Undo close</button>`
           : `${b.principalOut > 0 ? `<button data-prin-loan="${l.id}">Receive principal</button>` : ""}<button class="primary" data-close-loan="${l.id}">${st.kind === "done" ? "Close loan" : "Close early"}</button><button data-edit-loan="${l.id}">Edit loan</button>`}
+        <button data-pdf-loan="${l.id}">📄 ${l.closed_on ? "Statement + no-dues" : "Statement PDF"}</button>
         <button class="danger" data-del-loan="${l.id}">Delete loan</button>
       </div>
     </div>
@@ -1956,7 +2005,8 @@ function renderProfile() {
         <div>${t("Loans")}</div><div>${t("{n} ({a} active)", { n: myLoans.length, a: myLoans.filter(l => !l.closed_on).length })}${myLoans.length ? ` · ${t("balance to pay {a}", { a: rupee(loanBal) })}` : ""}</div>
       </div>
       <div class="muted" style="margin-top:10px">ℹ️ ${t("To change your name, mobile number or password, please contact your agent.")}</div>
-    </div>`;
+    </div><div id="pushSlot"></div>`;
+  pushCard(true).then(h => { const el = $("pushSlot"); if (el) el.innerHTML = h; });
 }
 
 /* ---------- Quick collect ---------- */
@@ -2003,6 +2053,368 @@ applyStaticLang();
 
 /* ---------- Install as app ---------- */
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* =====================================================================
+   MORE: calendar, reports, activity log, backups, notifications, search, PDFs
+   ===================================================================== */
+function renderMore() {
+  const tile = (v, ico, title, sub) => `<div class="tile" data-nav="${v}"><div class="ti">${ico}</div><b>${title}</b><span>${sub}</span></div>`;
+  $("view").innerHTML = `<div class="tiles">
+    ${tile("calendar", "📅", "Calendar", "Who is due on which day")}
+    ${tile("reports", "📊", "Yearly report", "Totals by month · PDF")}
+    ${tile("activity", "🕒", "Activity log", "Who changed what, when")}
+    ${tile("backups", "💾", "Backups", "Automatic weekly backups")}
+    ${tile("notify", "🔔", "Notifications", "Phone alerts for you & customers")}
+    ${tile("export", "⬇️", "Export to Excel", "Download CSV files")}
+  </div>`;
+}
+
+/* ---------- Search everything ---------- */
+function openSearch() {
+  if (role !== "admin") return;
+  $("sq").value = ""; drawSearch(); $("searchDlg").showModal(); setTimeout(() => $("sq").focus(), 50);
+}
+function drawSearch() {
+  const q = $("sq").value.trim().toLowerCase(), out = [];
+  if (q) {
+    const pById = new Map(persons.map(p => [p.id, p]));
+    for (const p of persons) if (p.name.toLowerCase().includes(q) || p.phone.includes(q)) out.push({ go: ["person", { person: p.id }], ico: "👤", p, title: p.name, sub: "📱 " + p.phone, st: worst([...(rdsByPerson.get(p.id) || []).map(r => statusOf(r)), ...(loansByPerson.get(p.id) || []).map(l => loanSt(l))]) });
+    for (const r of rds) { const p = pById.get(r.person_id); if (!p) continue;
+      if (String(r.account_no || "").toLowerCase().includes(q) || (`rd ${r.rd_no}`.includes(q) && p.name.toLowerCase().includes(q.replace(/rd\s*\d*/, "").trim() || "\u0000"))) out.push({ go: ["rd", { rd: r.id }], ico: "💰", p, title: `${p.name} – ${rdName(r)}`, sub: `${rupee(r.monthly_amount)}/month`, st: statusOf(r) }); }
+    for (const l of loans) { const p = pById.get(l.person_id); if (!p) continue;
+      if (String(l.account_no || "").toLowerCase().includes(q) || p.name.toLowerCase().includes(q)) out.push({ go: ["loan", { loan: l.id }], ico: "💳", p, title: `${p.name} – ${loanName(l)}`, sub: `${rupee(l.principal)} at ${l.rate_pct}%`, st: loanSt(l) }); }
+    const amt = Number(q.replace(/[₹,\s]/g, ""));
+    if (amt > 0) for (const pm of payments) if (Number(pm.amount) === amt) { const r = rds.find(x => x.id === pm.rd_id), p = r && pById.get(r.person_id); if (p) out.push({ go: ["rd", { rd: r.id }], ico: "🧾", p, title: `${rupee(pm.amount)} · ${p.name} – RD ${r.rd_no}`, sub: `paid ${fmtDate(parseYmd(pm.paid_on))} for ${fmtMonth(parseYmd(pm.month))}` }); }
+  }
+  $("sres").innerHTML = !q ? `<div class="muted" style="padding:10px">Type a name, mobile number, account number or an amount (e.g. 1000). Tip: press <b>/</b> anywhere to search.</div>`
+    : out.slice(0, 40).map((x, i) => `<div class="pick" tabindex="0" data-sres="${i}">${avatarHtml(x.p, 34)}<div class="info" style="flex:1"><b>${x.ico} ${esc(x.title)}</b><div class="muted">${esc(x.sub)}</div></div>${x.st ? badge(x.st) : ""}</div>`).join("") || `<div class="empty-in"><div class="ico">🔍</div>Nothing found for “${esc(q)}”.</div>`;
+  $("sres")._items = out; applyAvatars();
+}
+
+/* ---------- Calendar ---------- */
+let calMonth = null, calDay = null;
+function calItems(year, month) {   // all instalments due in a month
+  const key = ymd(new Date(year, month, 1)), items = [], pById = new Map(persons.map(p => [p.id, p])), today = todayDate();
+  const add = (kind, obj, st, label, amtFn) => {
+    const i = st.inst.find(x => x.month === key); if (!i) return;
+    const paid = st.paid.get(key), notNeeded = st.notNeeded?.has(key);
+    if (notNeeded) return;
+    if (obj.closed_on && !paid) return;
+    const state = paid ? (parseYmd(paid.paid_on) > i.due ? "late" : "paid") : i.due < today ? "over" : "due";
+    items.push({ kind, id: obj.id, p: pById.get(obj.person_id), day: i.due.getDate(), due: i.due, label, amt: paid ? Number(paid.amount) : amtFn(i), state });
+  };
+  for (const r of rds) add("rd", r, statusOf(r), `RD ${r.rd_no}`, () => Number(r.monthly_amount));
+  for (const l of loans) { const st = loanSt(l), b = loanBalance(l, st); add("loan", l, st, `Loan ${l.loan_no}`, (i) => b.expect.get(i.month)?.amount || 0); }
+  return items.filter(x => x.p);
+}
+function renderCalendar() {
+  const t0 = todayDate(); if (!calMonth) calMonth = new Date(t0.getFullYear(), t0.getMonth(), 1);
+  const y = calMonth.getFullYear(), m = calMonth.getMonth(), items = calItems(y, m), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+  const byDay = new Map(); items.forEach(x => { if (!byDay.has(x.day)) byDay.set(x.day, []); byDay.get(x.day).push(x); });
+  const colors = { paid: "#22c55e", late: "#f97316", over: "#ef4444", due: "#f59e0b" };
+  let cells = "";
+  for (let k = 0; k < first; k++) cells += `<div class="cd empty"></div>`;
+  for (let d = 1; d <= days; d++) {
+    const list = byDay.get(d) || [], isToday = y === t0.getFullYear() && m === t0.getMonth() && d === t0.getDate();
+    cells += `<div class="cd${isToday ? " today" : ""}${calDay === d ? " sel" : ""}" data-calday="${d}"><div class="dn">${d}</div>
+      ${list.slice(0, 3).map(x => `<div class="chip" style="background:${colors[x.state]}">${esc(x.p.name.split(" ")[0])}</div>`).join("")}
+      ${list.length > 3 ? `<div class="more">+${list.length - 3}</div>` : ""}${list.length ? `<div class="dots">${list.map(x => `<i style="background:${colors[x.state]}"></i>`).join("")}</div>` : ""}</div>`;
+  }
+  const sum = (s) => items.filter(x => s.includes(x.state)).reduce((a, x) => a + x.amt, 0);
+  const dayList = calDay ? (byDay.get(calDay) || []) : items.filter(x => x.state === "over" || x.state === "due");
+  $("view").innerHTML = `
+    <div class="toolbar"><button data-nav="more">← More</button></div>
+    <div class="card">
+      <div class="row" style="border:none;padding-top:0"><button data-calnav="-1">‹</button><h2 class="info" style="margin:0;text-align:center">${MONTHS[m]} ${y}</h2><button data-calnav="1">›</button></div>
+      <div class="calleg"><span><i style="background:#22c55e"></i>Paid</span><span><i style="background:#f97316"></i>Paid late</span><span><i style="background:#f59e0b"></i>Due</span><span><i style="background:#ef4444"></i>Overdue</span></div>
+      <div class="cal">${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d => `<div class="cw">${d}</div>`).join("")}${cells}</div>
+      <div class="stats" style="margin:12px 0 0">
+        <div class="stat"><div class="n" style="color:var(--green)">${rupee(sum(["paid", "late"]))}</div><div class="l">Collected for ${MONTHS[m]}</div></div>
+        <div class="stat"><div class="n" style="color:var(--amber)">${rupee(sum(["due"]))}</div><div class="l">Still to come</div></div>
+        <div class="stat"><div class="n" style="color:var(--red)">${rupee(sum(["over"]))}</div><div class="l">Overdue</div></div>
+      </div>
+    </div>
+    <div class="card"><h2>${calDay ? `Due on ${calDay} ${MONTHS[m]}` : `Unpaid in ${MONTHS[m]}`}</h2>
+      ${dayList.sort((a, b) => a.day - b.day).map(x => `<div class="row striped" style="border-left:5px solid ${colors[x.state]}">${avatarHtml(x.p, 34)}<div class="info">
+        <div class="link" data-${x.kind}="${x.id}">${esc(x.p.name)} – ${x.label}</div><div class="muted">${fmtDate(x.due)} · ${{ paid: "Paid", late: "Paid late", over: "Overdue", due: "Due" }[x.state]}</div></div>
+        <b>${rupee(x.amt)}</b>${x.state === "over" || x.state === "due" ? `<button class="small" data-pay${x.kind === "loan" ? "-loan" : ""}="${x.id}">Mark paid</button>` : ""}</div>`).join("") || `<div class="empty-in"><div class="ico">🎉</div>Nothing here.</div>`}
+    </div>`;
+  applyAvatars();
+}
+
+/* ---------- Activity log ---------- */
+let actRows = null, actFilter = { who: "", what: "", q: "" };
+const ENT = { persons: "customer", rds: "RD", rd_payments: "RD payment", loans: "loan", loan_payments: "loan EMI", loan_principal_payments: "principal repayment" };
+function describeAct(a) {
+  const r = a.summary?.row || a.summary || {}, ch = a.summary?.changes, p = persons.find(x => x.id === a.person_id);
+  const who = p ? `<b>${esc(p.name)}</b>` : (r.name ? `<b>${esc(r.name)}</b>` : "a customer");
+  const rd = rds.find(x => x.id === (r.rd_id || r.id)), ln = loans.find(x => x.id === (r.loan_id || r.id));
+  const verb = { insert: "added", update: "edited", delete: "deleted" }[a.action];
+  switch (a.entity) {
+    case "persons": return `${verb} customer ${who}`;
+    case "rds": return ch?.closed_on ? (ch.closed_on[1] ? `closed RD ${r.rd_no} of ${who} – payout ${rupee(r.payout)}` : `undid closing of RD ${r.rd_no} of ${who}`)
+      : ch?.advance_amount ? (ch.advance_amount[1] ? `gave advance ${rupee(ch.advance_amount[1])} on RD ${r.rd_no} of ${who}` : `removed advance on RD ${r.rd_no} of ${who}`)
+      : `${verb} RD ${r.rd_no} (${rupee(r.monthly_amount)}/month) of ${who}`;
+    case "rd_payments": return `${a.action === "delete" ? "removed" : a.action === "insert" ? "recorded" : "edited"} payment ${rupee(r.amount)} for ${rd ? "RD " + rd.rd_no : "an RD"} (${r.month ? fmtMonth(parseYmd(r.month)) : ""}) of ${who}`;
+    case "loans": return ch?.closed_on ? (ch.closed_on[1] ? `closed Loan ${r.loan_no} of ${who}` : `undid closing of Loan ${r.loan_no} of ${who}`) : `${verb === "added" ? "gave" : verb} Loan ${r.loan_no} (${rupee(r.principal)}) ${verb === "added" ? "to" : "of"} ${who}`;
+    case "loan_payments": return `${a.action === "delete" ? "removed" : "recorded"} ${r.kind === "interest" ? "interest" : "EMI"} ${rupee(r.amount)} for ${ln ? "Loan " + ln.loan_no : "a loan"} (${r.month ? fmtMonth(parseYmd(r.month)) : ""}) of ${who}`;
+    case "loan_principal_payments": return `${a.action === "delete" ? "removed" : "recorded"} principal ${rupee(r.amount)} for ${ln ? "Loan " + ln.loan_no : "a loan"} of ${who}`;
+  }
+  return `${verb} ${ENT[a.entity] || a.entity}`;
+}
+async function renderActivity() {
+  $("view").innerHTML = `<div class="toolbar"><button data-nav="more">← More</button></div>` + skeleton();
+  if (!actRows) { const { data, error } = await sb.from("activity_log").select("*").order("at", { ascending: false }).limit(500);
+    if (error) { $("view").innerHTML = `<div class="card err">${esc(error.message)}</div>`; return; } actRows = data; }
+  if (view !== "activity") return;
+  const whos = [...new Set(actRows.map(a => a.actor_email || "system"))];
+  $("view").innerHTML = `
+    <div class="toolbar"><button data-nav="more">← More</button><button id="actReload">⟳ Refresh</button></div>
+    <div class="card"><h2>🕒 Activity log</h2>
+      <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        <div><label style="margin-top:0">Who</label><select id="af_who"><option value="">Everyone</option>${whos.map(w => `<option${actFilter.who === w ? " selected" : ""}>${esc(w)}</option>`).join("")}</select></div>
+        <div><label style="margin-top:0">What</label><select id="af_what"><option value="">Everything</option>${Object.entries(ENT).map(([k, v]) => `<option value="${k}"${actFilter.what === k ? " selected" : ""}>${v}s</option>`).join("")}</select></div>
+        <div><label style="margin-top:0">Search</label><input id="af_q" placeholder="customer name…" value="${esc(actFilter.q)}"></div>
+      </div>
+      <div id="actList" style="margin-top:10px"></div></div>`;
+  const draw = () => {
+    actFilter = { who: $("af_who").value, what: $("af_what").value, q: $("af_q").value.trim().toLowerCase() };
+    const list = actRows.filter(a => (!actFilter.who || (a.actor_email || "system") === actFilter.who) && (!actFilter.what || a.entity === actFilter.what))
+      .map(a => ({ a, text: describeAct(a) })).filter(x => !actFilter.q || x.text.toLowerCase().includes(actFilter.q));
+    let lastDay = "";
+    $("actList").innerHTML = list.map(({ a, text }) => { const d = new Date(a.at), day = fmtDate(d);
+      const head = day !== lastDay ? `<div class="actday">${day}</div>` : ""; lastDay = day;
+      const ico = { insert: "🟢", update: "🟡", delete: "🔴" }[a.action];
+      return `${head}<div class="actrow"><span class="actt">${pad(d.getHours())}:${pad(d.getMinutes())}</span><span>${ico}</span><div><b>${esc((a.actor_email || "system").split("@")[0])}</b> ${text}</div></div>`; }).join("")
+      || `<div class="empty-in"><div class="ico">🕒</div>No activity recorded yet. Changes from now on will appear here.</div>`;
+  };
+  ["af_who", "af_what"].forEach(id => $(id).onchange = draw); $("af_q").oninput = draw;
+  $("actReload").onclick = () => { actRows = null; renderActivity(); };
+  draw();
+}
+
+/* ---------- Yearly report ---------- */
+let repYear = null;
+function yearData(y) {
+  const rows = MONTHS.map((mn, i) => { const k = `${y}-${pad(i + 1)}`;
+    const rdIn = payments.filter(p => p.paid_on.startsWith(k)).reduce((s2, p) => s2 + Number(p.amount), 0);
+    const rdOut = rds.filter(r => r.closed_on?.startsWith(k)).reduce((s2, r) => s2 + Number(r.payout), 0);
+    const bonus = rds.filter(r => r.closed_on?.startsWith(k)).reduce((s2, r) => s2 + Number(r.bonus), 0);
+    const adv = rds.filter(r => r.advance_on?.startsWith(k)).reduce((s2, r) => s2 + Number(r.advance_amount), 0);
+    const lp = loanPays.filter(p => p.paid_on.startsWith(k)), lById = new Map(loans.map(l => [l.id, l]));
+    const emiIn = lp.reduce((s2, p) => s2 + Number(p.amount), 0) + prinPays.filter(p => p.paid_on.startsWith(k)).reduce((s2, p) => s2 + Number(p.amount), 0)
+      + loans.filter(l => l.closed_on?.startsWith(k)).reduce((s2, l) => s2 + Number(l.settlement || 0), 0);
+    const interest = lp.reduce((s2, x) => { const l = lById.get(x.loan_id); if (!l) return s2; return s2 + (x.kind === "interest" || isIO(l) ? Number(x.amount) : Math.max(0, Number(x.amount) - loanCalc(l).principalPart)); }, 0);
+    const given = loans.filter(l => l.given_on.startsWith(k)), lent = given.reduce((s2, l) => s2 + Number(l.principal), 0), fees = given.reduce((s2, l) => s2 + Number(l.processing_fee || 0), 0);
+    return { mn, rdIn, rdOut, bonus, adv, emiIn, interest: r2(interest), lent, fees, net: r2(rdIn - rdOut - adv + emiIn - (lent - fees)) };
+  });
+  const tot = {}; ["rdIn", "rdOut", "bonus", "adv", "emiIn", "interest", "lent", "fees", "net"].forEach(k => tot[k] = r2(rows.reduce((s2, r) => s2 + r[k], 0)));
+  return { rows, tot };
+}
+function yearTable(y, d) {
+  const c = (v) => !v ? "–" : v < 0 ? "− " + rupee(-v) : rupee(v);
+  return `<table class="reptbl"><thead><tr><th>Month</th><th>RD collected</th><th>RD paid out</th><th>Bonus</th><th>Advances</th><th>Loan collected</th><th>Interest earned</th><th>Loans given</th><th>Fees</th><th>Net</th></tr></thead>
+    <tbody>${d.rows.map(r => `<tr><td>${r.mn}</td><td>${c(r.rdIn)}</td><td>${c(r.rdOut)}</td><td>${c(r.bonus)}</td><td>${c(r.adv)}</td><td>${c(r.emiIn)}</td><td>${c(r.interest)}</td><td>${c(r.lent)}</td><td>${c(r.fees)}</td><td style="color:${r.net < 0 ? "#dc2626" : "#16a34a"}">${c(r.net)}</td></tr>`).join("")}
+    <tr class="tot"><td>Total ${y}</td><td>${c(d.tot.rdIn)}</td><td>${c(d.tot.rdOut)}</td><td>${c(d.tot.bonus)}</td><td>${c(d.tot.adv)}</td><td>${c(d.tot.emiIn)}</td><td>${c(d.tot.interest)}</td><td>${c(d.tot.lent)}</td><td>${c(d.tot.fees)}</td><td>${c(d.tot.net)}</td></tr></tbody></table>`;
+}
+function renderReports() {
+  const years = [...new Set([todayDate().getFullYear(), ...payments.map(p => +p.paid_on.slice(0, 4)), ...loans.map(l => +l.given_on.slice(0, 4))])].sort((a, b) => b - a);
+  if (!repYear) repYear = years[0];
+  const d = yearData(repYear);
+  $("view").innerHTML = `
+    <div class="toolbar"><button data-nav="more">← More</button></div>
+    <div class="card">
+      <div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">📊 Yearly report</h2>
+        <select id="repYear" style="width:auto">${years.map(y => `<option${y === repYear ? " selected" : ""}>${y}</option>`).join("")}</select>
+        <button class="primary small" id="repPdf">📄 Save as PDF</button></div>
+      <div class="stats" style="margin:10px 0">
+        <div class="stat"><div class="n" style="color:var(--green)">${rupee(d.tot.rdIn + d.tot.emiIn)}</div><div class="l">Total collected (RD + loans)</div></div>
+        <div class="stat"><div class="n" style="color:#6c3fb5">${rupee(r2(d.tot.interest + d.tot.fees))}</div><div class="l">Income: interest + fees</div></div>
+        <div class="stat"><div class="n" style="color:var(--red)">${rupee(d.tot.bonus)}</div><div class="l">Bonus paid</div></div>
+        <div class="stat"><div class="n">${rupee(d.tot.lent)}</div><div class="l">Loans given</div></div>
+      </div>
+      <div style="overflow:auto">${yearTable(repYear, d)}</div>
+      <div class="muted" style="margin-top:8px">Net = RD collected − RD paid out − advances + loan collected − loan amount handed over.</div>
+    </div>`;
+  $("repYear").onchange = (e) => { repYear = +e.target.value; renderReports(); };
+  $("repPdf").onclick = () => printDoc(`Yearly report ${repYear}`, `<h2>Yearly report – ${repYear}</h2>${yearTable(repYear, d)}
+    <p class="note">Net = RD collected − RD paid out − advances + loan collected − loan amount handed over. Interest earned is the interest part of EMIs and interest payments.</p>`);
+}
+
+/* ---------- Backups ---------- */
+async function renderBackups() {
+  $("view").innerHTML = `<div class="toolbar"><button data-nav="more">← More</button></div>` + skeleton();
+  const { data: files, error } = await sb.storage.from("backups").list("", { limit: 100, sortBy: { column: "name", order: "desc" } });
+  if (view !== "backups") return;
+  const list = (files || []).filter(f => f.name.startsWith("backup-"));
+  $("view").innerHTML = `
+    <div class="toolbar"><button data-nav="more">← More</button></div>
+    <div class="card"><h2>💾 Backups</h2>
+      <p class="muted">A full copy of all customers, RDs, loans, payments and the activity log is saved automatically <b>every Sunday night</b>. The newest 24 are kept (about 6 months). You can also make one now.</p>
+      <div class="actions left"><button class="primary" id="bkNow">💾 Back up now</button></div>
+      ${error ? `<div class="err">${esc(error.message)}</div>` : ""}
+      <div style="margin-top:10px">${list.map(f => `<div class="row"><div class="info"><b>${esc(f.name.replace("backup-", "").replace(".json", "").replace(/^(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})$/, "$1 $2:$3"))}</b>
+        <div class="muted">${f.metadata?.size ? (f.metadata.size / 1024).toFixed(0) + " KB" : ""}</div></div>
+        <button class="small" data-bkdl="${esc(f.name)}" data-fmt="xls">⬇️ Excel</button><button class="small" data-bkdl="${esc(f.name)}" data-fmt="json">⬇️ Full file</button></div>`).join("")
+        || `<div class="empty-in"><div class="ico">💾</div>No backups yet.</div>`}</div>
+      <p class="muted" style="margin-top:10px">“Excel” opens all tables as sheets in Excel. “Full file” is the exact copy needed to restore everything if ever required – keep a few on your computer or Google Drive.</p>
+    </div>`;
+  $("bkNow").onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = "Backing up…";
+    const { data, error } = await sb.functions.invoke("jobs", { body: { action: "backup_now" } });
+    if (error || data?.error) showToast("Backup failed: " + (data?.error || error.message), true); else showToast("Backup saved ✓");
+    renderBackups();
+  };
+}
+async function downloadBackup(name, fmt) {
+  const { data, error } = await sb.storage.from("backups").download(name);
+  if (error) return showToast(error.message, true);
+  if (fmt === "json") { const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = name; a.click(); return; }
+  // Excel: one worksheet per table (SpreadsheetML 2003 XML, opens directly in Excel)
+  const j = JSON.parse(await data.text()), x = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  let xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">`;
+  for (const [t, rows] of Object.entries(j.tables)) {
+    const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
+    xml += `<Worksheet ss:Name="${x(t).slice(0, 31)}"><Table><Row>${cols.map(c => `<Cell><Data ss:Type="String">${x(c)}</Data></Cell>`).join("")}</Row>` +
+      rows.map(r => `<Row>${cols.map(c => { const v = r[c]; const isNum = typeof v === "number" || (/^-?\d+(\.\d+)?$/.test(String(v ?? "")) && !/phone|account|id$/i.test(c));
+        return `<Cell><Data ss:Type="${isNum ? "Number" : "String"}">${x(typeof v === "object" && v ? JSON.stringify(v) : v)}</Data></Cell>`; }).join("")}</Row>`).join("") + `</Table></Worksheet>`;
+  }
+  xml += `</Workbook>`;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([xml], { type: "application/vnd.ms-excel" })); a.download = name.replace(".json", ".xls"); a.click();
+}
+
+/* ---------- Push notifications ---------- */
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const b64ToU8 = (b) => { const p = "=".repeat((4 - b.length % 4) % 4), s = atob((b + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function pushState() {
+  try { return await pushState2(); } catch { return "unsupported"; }
+}
+async function pushState2() {
+  if (!pushSupported()) return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+  return sub ? "on" : "off";
+}
+async function enablePush() {
+  try {
+    if (!pushSupported()) throw new Error("This browser does not support notifications. On iPhone, first add the app to the Home Screen, then open it from there.");
+    const perm = await Notification.requestPermission(); if (perm !== "granted") throw new Error("Notifications were not allowed.");
+    const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
+    const { data } = await sb.functions.invoke("jobs", { body: { action: "key" } });
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(data.key) });
+    const k = sub.toJSON();
+    await sb.from("push_subs").delete().eq("endpoint", k.endpoint);
+    const { error } = await sb.from("push_subs").insert({ endpoint: k.endpoint, p256dh: k.keys.p256dh, auth: k.keys.auth });
+    if (error) throw error;
+    await sb.functions.invoke("jobs", { body: { action: "test" } });
+    showToast(t("Notifications are on ✓"));
+  } catch (e) { showToast(e.message || String(e), true); }
+  render();
+}
+async function disablePush() {
+  const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+  if (sub) { await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+  showToast(t("Notifications turned off")); render();
+}
+async function pushCard(forCustomer) {
+  const s = await pushState();
+  const txt = { on: t("✅ Notifications are ON on this phone."), off: t("Get a notification on this phone for payment reminders (1st of every month) and receipts."),
+    blocked: t("Notifications are blocked for this site. Allow them in your browser/phone settings, then try again."), unsupported: t("This browser does not support notifications. On iPhone, add the app to the Home Screen first and open it from there.") }[s];
+  return `<div class="card"><h2>🔔 ${t("Notifications")}</h2><div class="muted" style="font-size:14px">${txt}</div>
+    <div class="actions left">${s === "off" ? `<button class="primary" data-push="on">🔔 ${t("Turn on notifications")}</button>` : ""}
+      ${s === "on" ? `<button data-push="test">${t("Send test")}</button><button data-push="off">${t("Turn off")}</button>` : ""}</div>
+    ${forCustomer ? "" : `<p class="muted" style="margin-top:10px">Customers turn this on from <b>My Profile</b> in their login. On the <b>1st of every month at 9 AM</b> everyone with notifications on gets a reminder of their dues, and they get a “Payment received ✅” alert whenever you mark a payment as paid – all free.</p>`}</div>`;
+}
+async function renderNotify() {
+  $("view").innerHTML = `<div class="toolbar"><button data-nav="more">← More</button></div>${await pushCard(false)}`;
+}
+function notifyPayment(kind, id) { sb.functions.invoke("jobs", { body: { action: "notify_payment", kind, payment_id: id } }).catch(() => {}); }
+
+/* ---------- PDF documents (print → Save as PDF) ---------- */
+function printDoc(title, body) {
+  const w = window.open("", "_blank");
+  if (!w) { showToast("Please allow pop-ups to create the PDF", true); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1e1b4b;margin:28px;font-size:13px}
+  .hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #7c3aed;padding-bottom:10px;margin-bottom:14px}
+  .logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#9333ea,#db2777);color:#fff;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .hd h1{font-size:20px;margin:0}.hd .s{color:#64748b;font-size:12px}
+  h2{font-size:16px;color:#4338ca;margin:16px 0 8px} table{width:100%;border-collapse:collapse;margin:6px 0 12px}
+  th{background:#ede9fe;color:#4c1d95;text-align:left;font-size:11px;padding:6px} td{padding:6px;border-bottom:1px solid #e5e7eb}
+  tr.tot td{font-weight:700;background:#f5f3ff} .kv{display:grid;grid-template-columns:170px 1fr;gap:4px 12px;margin:6px 0 10px} .kv div:nth-child(odd){color:#64748b}
+  .ok{color:#16a34a;font-weight:600}.late{color:#ea580c;font-weight:600}.over{color:#dc2626;font-weight:600}.muted{color:#64748b}
+  .cert{border:3px double #7c3aed;border-radius:12px;padding:18px;margin-top:16px;text-align:center}
+  .note{color:#64748b;font-size:11px} .ft{margin-top:24px;color:#94a3b8;font-size:11px;border-top:1px solid #e5e7eb;padding-top:8px}
+  .sign{margin-top:40px;display:flex;justify-content:space-between}.sign div{border-top:1px solid #94a3b8;padding-top:4px;width:200px;text-align:center;color:#64748b}
+  @media print{body{margin:12mm}.np{display:none}} button{font:inherit;padding:8px 14px;border-radius:8px;border:none;background:#6d28d9;color:#fff}
+  </style></head><body>
+  <div class="np" style="text-align:right;margin-bottom:10px"><button onclick="window.print()">📄 Save as PDF / Print</button></div>
+  <div class="hd"><div class="logo">₹</div><div><h1>RD &amp; Loan Tracker</h1><div class="s">${esc(title)} · generated ${fmtDate(new Date())}</div></div></div>
+  ${body}
+  <div class="ft">This is a computer-generated statement from RD &amp; Loan Tracker.</div>
+  <script>setTimeout(()=>window.print(),400)<\/script></body></html>`);
+  w.document.close();
+}
+function rdPassbookHtml(r) {
+  const p = persons.find(x => x.id === r.person_id), st = statusOf(r);
+  const rows = st.inst.map(i => { const pm = st.paid.get(i.month), late = pm && parseYmd(pm.paid_on) > i.due;
+    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td>${fmtDate(i.due)}</td><td>${pm ? fmtDate(parseYmd(pm.paid_on)) : ""}</td><td>${pm ? rupee(pm.amount) : ""}</td>
+      <td class="${pm ? (late ? "late" : "ok") : i.due < todayDate() && !r.closed_on ? "over" : "muted"}">${pm ? (late ? "Paid late" : "Paid") : r.closed_on ? "–" : i.due < todayDate() ? "Pending" : "Upcoming"}</td></tr>`; }).join("");
+  return `<h2>RD Passbook – ${esc(rdName(r))}</h2>
+    <div class="kv"><div>Customer</div><div><b>${esc(p.name)}</b> · ${esc(p.phone)}</div><div>Monthly amount</div><div>${rupee(r.monthly_amount)} (due on ${ord(r.due_day)})</div>
+      <div>Period</div><div>${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} (${r.total_months} months)</div>
+      <div>Paid</div><div>${st.paidCount} of ${st.total} months · <b>${rupee(st.paidAmt)}</b>${st.late.length ? ` · ${st.late.length} late` : ""}</div>
+      ${r.advance_amount ? `<div>Advance taken</div><div>${rupee(r.advance_amount)} on ${fmtDate(parseYmd(r.advance_on))}</div>` : ""}</div>
+    <table><thead><tr><th>#</th><th>Month</th><th>Due date</th><th>Paid on</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows}
+      <tr class="tot"><td colspan="4">Total paid</td><td>${rupee(st.paidAmt)}</td><td></td></tr></tbody></table>
+    ${r.closed_on ? `<div class="cert"><h2 style="margin-top:0">RD Closing Certificate</h2>
+      <p>This is to certify that <b>${esc(rdName(r))}</b> of <b>${esc(p.name)}</b> was closed on <b>${fmtDate(parseYmd(r.closed_on))}</b> and the amount below was paid in full.</p>
+      <div class="kv" style="max-width:360px;margin:auto;text-align:left"><div>Principal</div><div>${rupee(r.principal)}</div><div>Bonus</div><div>${rupee(r.bonus)}</div>
+        ${r.advance_amount ? `<div>Less advance</div><div>− ${rupee(r.advance_amount)}</div>` : ""}<div><b>Total paid out</b></div><div><b>${rupee(r.payout)}</b></div></div>
+      <div class="sign"><div>Customer signature</div><div>Authorised signature</div></div></div>` : ""}`;
+}
+function loanStatementHtml(l) {
+  const p = persons.find(x => x.id === l.person_id), st = loanSt(l), c = loanCalc(l), b = loanBalance(l, st);
+  const rows = st.inst.map(i => { const pm = st.paid.get(i.month), ex = b.expect.get(i.month), late = pm && parseYmd(pm.paid_on) > i.due;
+    const status = pm ? (pm.kind === "interest" && !isIO(l) ? "Interest only" : late ? "Paid late" : "Paid") : st.notNeeded?.has(i.month) ? "Not needed" : l.closed_on ? "Settled" : i.due < todayDate() ? "Pending" : "Upcoming";
+    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td>${fmtDate(i.due)}</td><td>${pm ? "" : ex ? rupee(ex.amount) : ""}</td><td>${pm ? fmtDate(parseYmd(pm.paid_on)) : ""}</td><td>${pm ? rupee(pm.amount) : ""}</td>
+      <td class="${pm ? (late ? "late" : "ok") : status === "Pending" ? "over" : "muted"}">${status}</td></tr>`; }).join("");
+  const prin = (prinByLoan.get(l.id) || []);
+  return `<h2>Loan Statement – ${esc(loanName(l))}</h2>
+    <div class="kv"><div>Customer</div><div><b>${esc(p.name)}</b> · ${esc(p.phone)}</div><div>Loan amount</div><div>${rupee(l.principal)} given on ${fmtDate(parseYmd(l.given_on))}${Number(l.processing_fee) ? ` (fee ${rupee(l.processing_fee)})` : ""}</div>
+      <div>Type</div><div>${isIO(l) ? "Interest-only (principal at end)" : "EMI – fixed principal + interest"}</div><div>Interest</div><div>${l.rate_pct}% per month on outstanding principal</div>
+      <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))} (${l.months} months, due on ${ord(l.due_day)})</div>
+      <div>Paid so far</div><div><b>${rupee(st.paidAmt + b.repaid)}</b></div>
+      <div>Principal outstanding</div><div><b>${rupee(b.principalOut)}</b></div>${l.closed_on ? `<div>Closed on</div><div>${fmtDate(parseYmd(l.closed_on))}</div>` : `<div>Balance to pay</div><div><b>${rupee(b.dueLeft)}</b></div>`}</div>
+    <table><thead><tr><th>#</th><th>Month</th><th>Due date</th><th>Amount due</th><th>Paid on</th><th>Paid</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
+    ${prin.length ? `<h2>Principal repayments</h2><table><thead><tr><th>Date</th><th>Amount</th><th>Note</th></tr></thead><tbody>${prin.map(x => `<tr><td>${fmtDate(parseYmd(x.paid_on))}</td><td>${rupee(x.amount)}</td><td>${esc(x.note || "")}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${l.closed_on ? `<div class="cert"><h2 style="margin-top:0">No Dues Certificate</h2><p>This is to certify that <b>${esc(loanName(l))}</b> of <b>${esc(p.name)}</b> has been fully repaid and closed on <b>${fmtDate(parseYmd(l.closed_on))}</b>. No amount is pending.</p>
+      <div class="sign"><div>Customer signature</div><div>Authorised signature</div></div></div>` : ""}`;
+}
+function personStatementHtml(p) {
+  return (rdsByPerson.get(p.id) || []).map(rdPassbookHtml).join('<div style="page-break-after:always"></div>') +
+    (loansByPerson.get(p.id) || []).map(l => '<div style="page-break-before:always"></div>' + loanStatementHtml(l)).join("");
+}
+
+/* ---------- wiring for More features ---------- */
+$("searchBtn").onclick = openSearch;
+$("sq").addEventListener("input", drawSearch);
+$("sres").addEventListener("click", (e) => { const el = e.target.closest("[data-sres]"); if (!el) return; const x = $("sres")._items[+el.dataset.sres]; $("searchDlg").close(); go(...x.go); });
+$("sres").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.click(); });
+document.addEventListener("keydown", (e) => { if (e.key === "/" && role === "admin" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.querySelector("dialog[open]")) { e.preventDefault(); openSearch(); } });
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-calday],[data-calnav],[data-bkdl],[data-push],[data-pdf-rd],[data-pdf-loan],[data-pdf-person]"); if (!el) return;
+  const d = el.dataset;
+  if (d.calday) { calDay = calDay === +d.calday ? null : +d.calday; render(); }
+  else if (d.calnav) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(d.calnav), 1); calDay = null; render(); }
+  else if (d.bkdl) downloadBackup(d.bkdl, d.fmt);
+  else if (d.push === "on") enablePush();
+  else if (d.push === "off") disablePush();
+  else if (d.push === "test") sb.functions.invoke("jobs", { body: { action: "test" } }).then(() => showToast(t("Test notification sent")));
+  else if (d.pdfRd) { const r = rds.find(x => x.id === d.pdfRd); printDoc(`${rdName(r)} passbook`, rdPassbookHtml(r)); }
+  else if (d.pdfLoan) { const l = loans.find(x => x.id === d.pdfLoan); printDoc(`${loanName(l)} statement`, loanStatementHtml(l)); }
+  else if (d.pdfPerson) { const p = persons.find(x => x.id === d.pdfPerson); printDoc(`Statement – ${p.name}`, personStatementHtml(p)); }
+});
 
 /* ---------- Auto logout when idle (15 min) ---------- */
 const IDLE_LIMIT_MS = 15 * 60 * 1000, IDLE_WARN_MS = 60 * 1000;
@@ -2058,6 +2470,7 @@ async function onSession(session) {
   $("tabAdmin").classList.toggle("hidden", role !== "admin");
   $("tabCust").classList.toggle("hidden", role !== "customer");
   $("fab").classList.toggle("hidden", role !== "admin");
+  $("searchBtn").classList.toggle("hidden", role !== "admin"); actRows = null;
   photoUrls = new Map(); lastViewKey = "";
   $("appTitle").textContent = role === "admin" ? "RD & Loan Tracker" : t("My Account");
   $("langBtn").classList.toggle("hidden", role !== "customer"); applyStaticLang(); updLangBtn();

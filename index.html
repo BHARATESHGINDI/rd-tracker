@@ -150,6 +150,61 @@
     main { padding-bottom:90px; }
     #fab { bottom:calc(76px + env(safe-area-inset-bottom)); right:14px; }
   }
+
+  /* ---------- badges, stripes, next payment, empty, shimmer ---------- */
+  .b-late { background:#ffedd5; color:#c2410c; } .b-adv { background:#f3e8ff; color:#7e22ce; }
+  .row.striped { padding-left:10px; border-radius:6px; }
+  .nextbox { background:linear-gradient(120deg,#4f46e5,#9333ea 60%,#db2777) !important; color:#fff; border-top:none !important; }
+  .nextbox.ok { background:linear-gradient(120deg,#059669,#10b981 60%,#84cc16) !important; }
+  .nextbox .row { border-top:1px solid rgba(255,255,255,.25); }
+  .empty { text-align:center; padding:30px 16px; color:#64748b; font-size:15px; }
+  .empty .ico, .empty-in .ico { font-size:38px; line-height:1.2; }
+  .empty .ico { margin-bottom:8px; animation:floaty 3s ease-in-out infinite; }
+  .empty-in { text-align:center; padding:16px 8px; color:#64748b; }
+  @keyframes floaty { 50% { transform:translateY(-6px); } }
+  .sk { height:14px; border-radius:8px; margin:10px 0; background:linear-gradient(90deg,#ede9fe 25%,#f5f3ff 37%,#ede9fe 63%); background-size:400% 100%; animation:shimmer 1.3s ease infinite; }
+  @keyframes shimmer { 0% { background-position:100% 50%; } 100% { background-position:0 50%; } }
+  #tabbar button i { font-style:normal; }
+  [data-lang].active { background:#6d28d9; color:#fff; border-color:#6d28d9; }
+  /* ---------- charts ---------- */
+  .charts { display:grid; grid-template-columns:1.6fr 1fr; gap:16px; }
+  @media (max-width:700px) { .charts { grid-template-columns:1fr; } }
+  .chart svg { width:100%; height:auto; }
+  .chart-h { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; color:#4338ca; }
+  .chart-h span, .legend { font-size:12px; color:#64748b; }
+  .chart-h i, .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin:0 4px 0 10px; }
+  .legend div { margin:4px 0; } .legend i { margin-left:0; }
+  .chart .grid { stroke:#ede9fe; } .chart .ax { font-size:11px; fill:#94a3b8; } .chart .dn { font-size:26px; font-weight:800; fill:#4338ca; }
+  #view.anim .barr { animation:barUp .9s cubic-bezier(.2,.7,.3,1) both; transform-origin:bottom; transform-box:fill-box; }
+  @keyframes barUp { from { transform:scaleY(0); } }
+  #view.anim .arc { animation:fadeBg 1s ease both; }
+  /* ---------- dark mode ---------- */
+  body.dark { --text:#e5e7eb; --muted:#9ca3af; --line:#2e2a4a; background:linear-gradient(160deg,#0f0c24 0%,#1a1033 50%,#0b1a24 100%) fixed; color:#e5e7eb; }
+  body.dark .card, body.dark dialog, body.dark #login { background:#1c1a33; color:#e5e7eb; box-shadow:0 4px 18px rgba(0,0,0,.45); }
+  body.dark .stat { background:linear-gradient(135deg,#25224a,#2c2560) !important; }
+  body.dark .stat:has(.n[style*="--green"]) { background:linear-gradient(135deg,#0f2f25,#14532d) !important; }
+  body.dark .stat:has(.n[style*="--red"]) { background:linear-gradient(135deg,#3b1219,#5c1a24) !important; }
+  body.dark .stat:has(.n[style*="--amber"]) { background:linear-gradient(135deg,#3a2a0a,#5a3d0c) !important; }
+  body.dark .stat:has(.n[style*="6c3fb5"]) { background:linear-gradient(135deg,#2e1747,#45206b) !important; }
+  body.dark .stats > .stat:nth-child(3n+2):not(:has(.n[style])) { background:linear-gradient(135deg,#0d2b33,#134e5e) !important; }
+  body.dark .stats > .stat:nth-child(3n):not(:has(.n[style])) { background:linear-gradient(135deg,#3a1030,#5b1748) !important; }
+  body.dark .stat .l, body.dark .muted, body.dark label, body.dark .empty, body.dark .empty-in { color:#a5a3c7; }
+  body.dark h2, body.dark .chart-h { color:#c4b5fd; } body.dark .link { color:#a5b4fc; }
+  body.dark button, body.dark .btn { background:#2a2748; color:#e5e7eb; border-color:#3b3766; }
+  body.dark .primary { background:linear-gradient(90deg,#4f46e5,#7c3aed); } body.dark .danger { background:linear-gradient(90deg,#dc2626,#e11d48); }
+  body.dark .wa { background:linear-gradient(90deg,#16a34a,#22c55e); }
+  body.dark input, body.dark select, body.dark textarea { background:#14122a; color:#e5e7eb; border-color:#3b3766; }
+  body.dark table th { background:#26224a; color:#c4b5fd; } body.dark tbody tr:nth-child(even) { background:#211e3d; } body.dark tbody tr:hover { background:#2a2650; }
+  body.dark th, body.dark td, body.dark .row { border-color:#2e2a4a; }
+  body.dark .rdcard { background:linear-gradient(90deg,#221f40,#1c1a33); border-color:#2e2a4a; }
+  body.dark #tabbar { background:rgba(22,19,45,.96); border-color:#2e2a4a; } body.dark #tabbar button.active { background:#2e2560; color:#c4b5fd; }
+  body.dark .pick:hover { background:#26224a; border-color:#3b3766; }
+  body.dark .okmsg { background:#0f2f25; color:#86efac; } body.dark .kv div:nth-child(odd) { color:#a5a3c7; }
+  body.dark .prog .bar { background:#2e2a4a; } body.dark .chart .grid { stroke:#2e2a4a; } body.dark .chart .dn { fill:#c4b5fd; }
+  body.dark .sk { background:linear-gradient(90deg,#26224a 25%,#322d5e 37%,#26224a 63%); background-size:400% 100%; }
+  body.dark .b-ok { background:#14532d; color:#86efac; } body.dark .b-over { background:#5c1a24; color:#fca5a5; } body.dark .b-due { background:#5a3d0c; color:#fcd34d; }
+  body.dark .b-done { background:#312e81; color:#c7d2fe; } body.dark .b-grey { background:#334155; color:#cbd5e1; } body.dark .b-late { background:#5a2a0c; color:#fdba74; } body.dark .b-adv { background:#45206b; color:#e9d5ff; }
+  #themeBtn, #langBtn { min-width:40px; }
   /* ---------- avatars ---------- */
   .avatar { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; font-weight:700; color:#fff;
     background:linear-gradient(135deg,#6366f1,#db2777); background-size:cover; background-position:center; vertical-align:middle;
@@ -174,10 +229,10 @@
     <button data-nav="export">Export</button>
   </nav>
   <nav id="custNav" class="hidden cust-nav">
-    <button data-cnav="home" class="active">My RDs &amp; Loans</button>
-    <button data-cnav="profile">My Profile</button>
+    <button data-cnav="home" class="active" data-i18n="My RDs & Loans">My RDs &amp; Loans</button>
+    <button data-cnav="profile" data-i18n="My Profile">My Profile</button>
   </nav>
-  <nav><button id="logoutBtn">Logout</button></nav>
+  <nav><button id="themeBtn" title="Dark / light mode">🌙</button><button id="langBtn" class="hidden" title="Language">ಕನ್ನಡ</button><button id="logoutBtn" data-i18n="Logout">Logout</button></nav>
   <input type="file" id="photoInput" accept="image/*" class="hidden">
 </header>
 <!-- phone bottom tab bar -->
@@ -189,8 +244,8 @@
     <button data-nav="export"><span>⬇️</span>Export</button>
   </div>
   <div id="tabCust" class="cust-nav hidden">
-    <button data-cnav="home" class="active"><span>🏠</span>My RDs &amp; Loans</button>
-    <button data-cnav="profile"><span>👤</span>My Profile</button>
+    <button data-cnav="home" class="active"><span>🏠</span><i data-i18n="My RDs & Loans">My RDs &amp; Loans</i></button>
+    <button data-cnav="profile"><span>👤</span><i data-i18n="My Profile">My Profile</i></button>
   </div>
 </nav>
 <button id="fab" class="hidden" title="Collect a payment">＋ Collect</button>
@@ -201,12 +256,13 @@
   <div id="login" class="card hidden">
     <div style="text-align:center;margin-bottom:8px"><div style="font-size:40px">💰</div>
       <div style="font-size:20px;font-weight:700;background:linear-gradient(90deg,#4f46e5,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent">RD &amp; Loan Tracker</div></div>
-    <h2>Login</h2>
+    <div class="actions" style="justify-content:center;margin:0 0 6px"><button type="button" class="small" data-lang="en">English</button><button type="button" class="small" data-lang="kn">ಕನ್ನಡ</button></div>
+    <h2 data-i18n="Login">Login</h2>
     <form id="loginForm">
-      <label>Mobile number (customers) or email (admin)</label>
+      <label data-i18n="Mobile number (customers) or email (admin)">Mobile number (customers) or email (admin)</label>
       <input id="loginId" required autocomplete="username" inputmode="email" placeholder="98XXXXXXXX">
-      <label>Password</label><input type="password" id="loginPass" required autocomplete="current-password">
-      <div class="actions"><button class="primary" type="submit">Login</button></div>
+      <label data-i18n="Password">Password</label><input type="password" id="loginPass" required autocomplete="current-password">
+      <div class="actions"><button class="primary" type="submit" data-i18n="Login">Login</button></div>
       <div id="loginErr" class="err"></div>
     </form>
   </div>
@@ -449,6 +505,123 @@ function cleanPhone(s) {
 }
 const loginEmail = (phone) => `${cleanPhone(phone)}@${LOGIN_DOMAIN}`;
 
+/* ---------- Language (English / ಕನ್ನಡ) – customer screens ---------- */
+let lang = (() => { try { return localStorage.getItem("rdLang") || "en"; } catch { return "en"; } })();
+const KN = {
+  "Hello": "ನಮಸ್ಕಾರ", "My RDs & Loans": "ನನ್ನ RD ಮತ್ತು ಸಾಲಗಳು", "My Profile": "ನನ್ನ ಪ್ರೊಫೈಲ್", "Logout": "ಲಾಗ್ ಔಟ್",
+  "My Account": "ನನ್ನ ಖಾತೆ", "Login": "ಲಾಗಿನ್", "Password": "ಪಾಸ್‌ವರ್ಡ್",
+  "Mobile number (customers) or email (admin)": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಗ್ರಾಹಕರು) ಅಥವಾ ಇಮೇಲ್ (ಆಡಳಿತ)",
+  "Wrong mobile number / email or password.": "ತಪ್ಪು ಮೊಬೈಲ್ ಸಂಖ್ಯೆ / ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್.",
+  "Enter your 10-digit mobile number.": "ನಿಮ್ಮ 10 ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
+  "You were logged out after 15 minutes of no activity. Please log in again.": "15 ನಿಮಿಷ ಬಳಕೆ ಇಲ್ಲದ ಕಾರಣ ಲಾಗ್ ಔಟ್ ಆಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ.",
+  "{n} RD(s)": "{n} RD", "{n} loan(s)": "{n} ಸಾಲ", "Total paid {a}": "ಒಟ್ಟು ಪಾವತಿ {a}",
+  "{a}/month": "{a}/ತಿಂಗಳು", "due on {d} every month": "ಪ್ರತಿ ತಿಂಗಳು {d} ರಂದು ಪಾವತಿ",
+  "Started": "ಪ್ರಾರಂಭ", "Last instalment": "ಕೊನೆಯ ಕಂತು", "Paid": "ಪಾವತಿಸಲಾಗಿದೆ", "{n} of {t} months": "{t} ತಿಂಗಳಲ್ಲಿ {n}",
+  "Late payments": "ತಡವಾದ ಪಾವತಿಗಳು", "Pending": "ಬಾಕಿ", "{n} month(s)": "{n} ತಿಂಗಳು", "Next due": "ಮುಂದಿನ ಪಾವತಿ ದಿನಾಂಕ",
+  "Advance taken": "ಪಡೆದ ಮುಂಗಡ", "deducted at closing": "ಮುಕ್ತಾಯದಲ್ಲಿ ಕಡಿತಗೊಳಿಸಲಾಗುತ್ತದೆ", "Closed on": "ಮುಕ್ತಾಯ ದಿನಾಂಕ",
+  "Principal": "ಅಸಲು", "Bonus": "ಬೋನಸ್", "Less advance": "ಮುಂಗಡ ಕಡಿತ", "Total received": "ಒಟ್ಟು ಪಡೆದ ಮೊತ್ತ",
+  "Show all months": "ಎಲ್ಲಾ ತಿಂಗಳುಗಳನ್ನು ತೋರಿಸಿ", "Hide all months": "ತಿಂಗಳುಗಳನ್ನು ಮರೆಮಾಡಿ",
+  "Show all EMIs": "ಎಲ್ಲಾ EMI ತೋರಿಸಿ", "Hide all EMIs": "EMI ಮರೆಮಾಡಿ",
+  "Closed": "ಮುಕ್ತಾಯ", "Principal pending": "ಅಸಲು ಬಾಕಿ", "Ready to close": "ಮುಕ್ತಾಯಕ್ಕೆ ಸಿದ್ಧ", "Overdue {n} month(s)": "{n} ತಿಂಗಳು ತಡ",
+  "Due today": "ಇಂದು ಪಾವತಿಸಬೇಕು", "Due {d}": "ಪಾವತಿ {d}", "Up to date": "ಸರಿಯಾಗಿದೆ", "Late {n}×": "{n} ಬಾರಿ ತಡ",
+  "Month": "ತಿಂಗಳು", "Due date": "ಪಾವತಿ ದಿನಾಂಕ", "Status": "ಸ್ಥಿತಿ", "Paid on time": "ಸಮಯಕ್ಕೆ ಪಾವತಿ",
+  "Late payment · {n} day(s)": "ತಡವಾದ ಪಾವತಿ · {n} ದಿನ", "Pending (late)": "ಬಾಕಿ (ತಡ)", "Upcoming": "ಮುಂಬರುವ",
+  "Settled at closing": "ಮುಕ್ತಾಯದಲ್ಲಿ ಇತ್ಯರ್ಥ", "Not needed – principal fully repaid": "ಅಗತ್ಯವಿಲ್ಲ – ಅಸಲು ಪೂರ್ಣ ಪಾವತಿ",
+  "Interest only": "ಬಡ್ಡಿ ಮಾತ್ರ", "EMI amount": "EMI ಮೊತ್ತ", "Interest amount": "ಬಡ್ಡಿ ಮೊತ್ತ", "int.": "ಬಡ್ಡಿ",
+  "Principal repaid": "ಮರುಪಾವತಿಸಿದ ಅಸಲು", "Paid on": "ಪಾವತಿ ದಿನಾಂಕ", "Amount": "ಮೊತ್ತ", "Note": "ಟಿಪ್ಪಣಿ",
+  "{n} of {t} months paid · {a} saved": "{t} ತಿಂಗಳಲ್ಲಿ {n} ಪಾವತಿ · {a} ಉಳಿತಾಯ",
+  "{a} of {b} principal repaid": "{b} ಅಸಲಿನಲ್ಲಿ {a} ಮರುಪಾವತಿ",
+  "EMI loan": "EMI ಸಾಲ", "Interest-only loan": "ಬಡ್ಡಿ-ಮಾತ್ರ ಸಾಲ", "{t} of {a} · {r}% per month": "{a} {t} · ತಿಂಗಳಿಗೆ {r}%",
+  "Monthly interest": "ಮಾಸಿಕ ಬಡ್ಡಿ", "{r}% of outstanding principal": "ಬಾಕಿ ಅಸಲಿನ {r}%", "principal due by {m}": "ಅಸಲು {m} ಒಳಗೆ ಪಾವತಿಸಬೇಕು",
+  "EMI": "EMI", "principal {p} + {r}% interest on outstanding": "ಅಸಲು {p} + ಬಾಕಿ ಅಸಲಿನ ಮೇಲೆ {r}% ಬಡ್ಡಿ", "{n} months": "{n} ತಿಂಗಳು",
+  "next {a}": "ಮುಂದಿನದು {a}", "Period": "ಅವಧಿ", "{n} interest only": "{n} ಬಡ್ಡಿ ಮಾತ್ರ", "Principal outstanding": "ಬಾಕಿ ಅಸಲು",
+  "pending now {a}": "ಈಗ ಬಾಕಿ {a}", "Next EMI": "ಮುಂದಿನ EMI", "Balance to pay": "ಪಾವತಿಸಬೇಕಾದ ಬಾಕಿ",
+  "Customer since {d}": "{d} ರಿಂದ ಗ್ರಾಹಕರು", "Change photo": "ಫೋಟೋ ಬದಲಿಸಿ", "Add profile photo": "ಪ್ರೊಫೈಲ್ ಫೋಟೋ ಸೇರಿಸಿ",
+  "Remove photo": "ಫೋಟೋ ತೆಗೆದುಹಾಕಿ", "Your photo is private – only you and your agent can see it.": "ನಿಮ್ಮ ಫೋಟೋ ಖಾಸಗಿ – ನೀವು ಮತ್ತು ನಿಮ್ಮ ಏಜೆಂಟ್ ಮಾತ್ರ ನೋಡಬಹುದು.",
+  "My details": "ನನ್ನ ವಿವರಗಳು", "Full name": "ಪೂರ್ಣ ಹೆಸರು", "Mobile number": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "Login ID": "ಲಾಗಿನ್ ಐಡಿ",
+  "RDs": "RD ಗಳು", "Loans": "ಸಾಲಗಳು", "{n} ({a} active)": "{n} ({a} ಸಕ್ರಿಯ)", "total paid {a}": "ಒಟ್ಟು ಪಾವತಿ {a}", "balance to pay {a}": "ಪಾವತಿಸಬೇಕಾದ ಬಾಕಿ {a}",
+  "To change your name, mobile number or password, please contact your agent.": "ನಿಮ್ಮ ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಏಜೆಂಟ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಿ.",
+  "Next payment": "ಮುಂದಿನ ಪಾವತಿ", "due in {n} day(s)": "{n} ದಿನಗಳಲ್ಲಿ ಪಾವತಿಸಬೇಕು", "due today": "ಇಂದು ಪಾವತಿಸಬೇಕು",
+  "late by {n} day(s)": "{n} ದಿನ ತಡವಾಗಿದೆ", "All payments are up to date 🎉": "ಎಲ್ಲಾ ಪಾವತಿಗಳು ಸರಿಯಾಗಿವೆ 🎉",
+  "Nothing to pay right now. Thank you!": "ಈಗ ಏನೂ ಪಾವತಿಸಬೇಕಿಲ್ಲ. ಧನ್ಯವಾದಗಳು!", "Total to pay now": "ಈಗ ಪಾವತಿಸಬೇಕಾದ ಒಟ್ಟು",
+  "No RDs or loans yet.": "ಇನ್ನೂ ಯಾವುದೇ RD ಅಥವಾ ಸಾಲ ಇಲ್ಲ.", "No details found for your login. Please contact your agent.": "ನಿಮ್ಮ ಲಾಗಿನ್‌ಗೆ ವಿವರಗಳು ಸಿಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಏಜೆಂಟ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಿ.",
+  "Principal to return": "ಹಿಂದಿರುಗಿಸಬೇಕಾದ ಅಸಲು", "Interest": "ಬಡ್ಡಿ",
+};
+// t("text {x}", {x: 1}) -> translated text (customers only; admin screens stay English)
+function t(s, v = {}) {
+  const kn = lang === "kn" && role !== "admin" && KN[s];
+  let out = (kn ? KN[s] : s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
+  if (!kn) out = out.replace(/\(s\)/g, Number(v.n) === 1 ? "" : "s");   // English plural: 1 month / 2 months
+  return out;
+}
+function applyStaticLang() {
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+  if (role === "customer") $("appTitle").textContent = t("My Account");
+}
+const ordL = (n) => (lang === "kn" && role !== "admin") ? String(n) : ord(n);
+function setLang(l) { lang = l; try { localStorage.setItem("rdLang", l); } catch {} applyStaticLang(); if (role) { lastViewKey = ""; render(); } }
+
+/* ---------- UI helpers ---------- */
+const STRIPE = { over: "#ef4444", princ: "#ef4444", due: "#f59e0b", ok: "#22c55e", done: "#6366f1", closed: "#94a3b8" };
+const stripe = (kind) => kind ? `border-left:5px solid ${STRIPE[kind] || "#cbd5e1"};` : "";
+function emptyState(icon, text, btn = "") {
+  return `<div class="card empty"><div class="ico">${icon}</div><div>${text}</div>${btn ? `<div class="actions" style="justify-content:center">${btn}</div>` : ""}</div>`;
+}
+function skeleton() {
+  const line = (w) => `<div class="sk" style="width:${w}%"></div>`;
+  return `<div class="stats">${[1, 2, 3, 4].map(() => `<div class="stat">${line(55)}${line(80)}</div>`).join("")}</div>` +
+    [1, 2, 3].map(() => `<div class="card">${line(35)}${line(90)}${line(70)}${line(80)}</div>`).join("");
+}
+// simple SVG bar chart: labels[], series [{name, color, values[]}]
+function barChart(labels, series, title) {
+  const W = 560, H = 210, padL = 48, padB = 26, padT = 12, n = labels.length, gW = (W - padL - 8) / n, bW = Math.min(26, (gW - 10) / series.length);
+  const max = Math.max(1, ...series.flatMap(s => s.values));
+  const nice = (v) => { const p = Math.pow(10, Math.floor(Math.log10(v))); return Math.ceil(v / p) * p; }, top = nice(max);
+  const y = (v) => padT + (H - padT - padB) * (1 - v / top);
+  const short = (v) => v >= 100000 ? (v / 100000).toFixed(1).replace(".0", "") + "L" : v >= 1000 ? (v / 1000).toFixed(1).replace(".0", "") + "k" : String(Math.round(v));
+  let g = "";
+  for (let k = 0; k <= 4; k++) { const v = top * k / 4; g += `<line x1="${padL}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" class="ax">₹${short(v)}</text>`; }
+  labels.forEach((lb, i) => {
+    const x0 = padL + gW * i + (gW - bW * series.length) / 2;
+    series.forEach((s, j) => { const v = s.values[i], x = x0 + j * bW, yy = y(v), h = H - padB - yy;
+      g += `<rect x="${x}" y="${yy}" width="${bW - 3}" height="${Math.max(0, h)}" rx="4" fill="${s.color}" class="barr"><title>${s.name} ${lb}: ${rupee(v)}</title></rect>`; });
+    g += `<text x="${padL + gW * i + gW / 2}" y="${H - 8}" text-anchor="middle" class="ax">${lb}</text>`;
+  });
+  return `<div class="chart"><div class="chart-h"><b>${title}</b><span>${series.map(s => `<i style="background:${s.color}"></i>${s.name}`).join("")}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg></div>`;
+}
+// donut: [{label, value, color}]
+function donut(parts, title) {
+  const total = parts.reduce((s, p) => s + p.value, 0), R = 60, C = 2 * Math.PI * R;
+  let off = 0, arcs = "";
+  for (const p of parts) { if (!p.value) continue; const len = C * p.value / total;
+    arcs += `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${p.color}" stroke-width="26" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)" class="arc"><title>${p.label}: ${p.value}</title></circle>`; off += len; }
+  if (!total) arcs = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="#e5e7eb" stroke-width="26"/>`;
+  return `<div class="chart"><div class="chart-h"><b>${title}</b></div><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+    <svg viewBox="0 0 160 160" style="width:150px;height:150px">${arcs}<text x="80" y="78" text-anchor="middle" class="dn">${total}</text><text x="80" y="96" text-anchor="middle" class="ax">total</text></svg>
+    <div class="legend">${parts.map(p => `<div><i style="background:${p.color}"></i>${p.label} <b>${p.value}</b></div>`).join("")}</div></div></div>`;
+}
+const last6 = () => { const t0 = todayDate(), out = []; for (let k = 5; k >= 0; k--) { const d = new Date(t0.getFullYear(), t0.getMonth() - k, 1); out.push({ key: ymd(d).slice(0, 7), label: MONTHS[d.getMonth()] }); } return out; };
+function rdCharts() {
+  const ms = last6(), sumBy = (arr, dateKey, amt) => ms.map(m => arr.filter(x => x[dateKey] && x[dateKey].startsWith(m.key)).reduce((s2, x) => s2 + Number(amt(x) || 0), 0));
+  const inV = sumBy(payments, "paid_on", x => x.amount);
+  const outV = ms.map((m, i) => sumBy(rds, "closed_on", r => r.payout)[i] + sumBy(rds, "advance_on", r => r.advance_amount)[i]);
+  const cnt = { over: 0, due: 0, ok: 0, done: 0, closed: 0 }; rds.forEach(r => { cnt[statusOf(r).kind]++; });
+  return `<div class="card charts">${barChart(ms.map(m => m.label), [{ name: "Collected", color: "#22c55e", values: inV }, { name: "Paid out + advances", color: "#a855f7", values: outV }], "Last 6 months")}
+    ${donut([{ label: "Overdue", value: cnt.over, color: "#ef4444" }, { label: "Due this month", value: cnt.due, color: "#f59e0b" }, { label: "Up to date", value: cnt.ok, color: "#22c55e" },
+      { label: "Ready to close", value: cnt.done, color: "#6366f1" }, { label: "Closed", value: cnt.closed, color: "#94a3b8" }], "RDs by status")}</div>`;
+}
+function loanCharts() {
+  const ms = last6();
+  const inV = ms.map(m => loanPays.filter(x => x.paid_on.startsWith(m.key)).reduce((s2, x) => s2 + Number(x.amount), 0) + prinPays.filter(x => x.paid_on.startsWith(m.key)).reduce((s2, x) => s2 + Number(x.amount), 0));
+  const outV = ms.map(m => loans.filter(l => l.given_on.startsWith(m.key)).reduce((s2, l) => s2 + Number(l.principal) - Number(l.processing_fee || 0), 0));
+  const cnt = { over: 0, princ: 0, due: 0, ok: 0, done: 0, closed: 0 }; loans.forEach(l => { cnt[loanSt(l).kind]++; });
+  return `<div class="card charts">${barChart(ms.map(m => m.label), [{ name: "Collected", color: "#22c55e", values: inV }, { name: "Loans given", color: "#6366f1", values: outV }], "Last 6 months")}
+    ${donut([{ label: "Overdue", value: cnt.over + cnt.princ, color: "#ef4444" }, { label: "Due this month", value: cnt.due, color: "#f59e0b" }, { label: "Up to date", value: cnt.ok, color: "#22c55e" },
+      { label: "Ready to close", value: cnt.done, color: "#6366f1" }, { label: "Closed", value: cnt.closed, color: "#94a3b8" }], "Loans by status")}</div>`;
+}
+
 /* ---------- RD calculations ---------- */
 function instalments(r) {
   const s = parseYmd(r.start_date), list = [];
@@ -477,26 +650,26 @@ function statusOf(r, payMap = payByRd) {
 }
 const RANK = { over: 3, princ: 2.5, due: 2, ok: 1, done: 0.5, closed: 0 };
 function worst(sts) { return sts.reduce((w, s) => (!w || RANK[s.kind] > RANK[w.kind]) ? s : w, null); }
-const lateBadge = (st) => st && st.late && st.late.length ? ` <span class="badge b-over" style="background:#fff0e0;color:#b9770e">Late ${st.late.length}×</span>` : "";
+const lateBadge = (st) => st && st.late && st.late.length ? ` <span class="badge b-late">${t("Late {n}×", { n: st.late.length })}</span>` : "";
 function badge(st) {
   if (!st) return `<span class="badge b-grey">No RD</span>`;
-  if (st.kind === "closed") return `<span class="badge b-grey">Closed</span>`;
-  if (st.kind === "princ") return `<span class="badge b-over">Principal pending</span>`;
-  if (st.kind === "done") return `<span class="badge b-done">Ready to close</span>`;
-  if (st.kind === "over") return `<span class="badge b-over">Overdue ${st.overdue.length} month${st.overdue.length > 1 ? "s" : ""}</span>`;
-  if (st.kind === "due") return `<span class="badge b-due">${st.daysLeft === 0 ? "Due today" : `Due ${st.next.due.getDate()} ${MONTHS[st.next.due.getMonth()]}`}</span>`;
-  return `<span class="badge b-ok">Up to date</span>`;
+  if (st.kind === "closed") return `<span class="badge b-grey">${t("Closed")}</span>`;
+  if (st.kind === "princ") return `<span class="badge b-over">${t("Principal pending")}</span>`;
+  if (st.kind === "done") return `<span class="badge b-done">${t("Ready to close")}</span>`;
+  if (st.kind === "over") return `<span class="badge b-over">${t("Overdue {n} month(s)", { n: st.overdue.length })}</span>`;
+  if (st.kind === "due") return `<span class="badge b-due">${st.daysLeft === 0 ? t("Due today") : t("Due {d}", { d: `${st.next.due.getDate()} ${MONTHS[st.next.due.getMonth()]}` })}</span>`;
+  return `<span class="badge b-ok">${t("Up to date")}</span>`;
 }
 function dueOf(r, month) { if (!r) return null; const f = parseYmd(month); const dim = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(); return new Date(f.getFullYear(), f.getMonth(), Math.min(r.due_day, dim)); }
 const advTxt = (r) => r.advance_amount ? `${rupee(r.advance_amount)} on ${fmtDate(parseYmd(r.advance_on))}` : "";
-const advTag = (r) => r.advance_amount ? ` <span class="badge" style="background:#efe7fb;color:#6c3fb5">Advance ${rupee(r.advance_amount)}</span>` : "";
+const advTag = (r) => r.advance_amount ? ` <span class="badge b-adv">Advance ${rupee(r.advance_amount)}</span>` : "";
 function progBar(pct, left, right, green) {
   pct = Math.max(0, Math.min(100, pct));
   return `<div class="prog"><div class="bar"><div class="fill${green ? " green" : ""}" style="width:${pct.toFixed(1)}%"></div></div><div class="cap"><span>${left}</span><span>${right}</span></div></div>`;
 }
-const rdProg = (r, st) => progBar(st.paidCount / st.total * 100, `${st.paidCount} of ${st.total} months paid · ${rupee(st.paidAmt)} saved`, `${Math.round(st.paidCount / st.total * 100)}%`, !!r.closed_on || st.kind === "done");
+const rdProg = (r, st) => progBar(st.paidCount / st.total * 100, t("{n} of {t} months paid · {a} saved", { n: st.paidCount, t: st.total, a: rupee(st.paidAmt) }), `${Math.round(st.paidCount / st.total * 100)}%`, !!r.closed_on || st.kind === "done");
 const loanProg = (l, b) => { const pct = l.closed_on ? 100 : (Number(l.principal) - b.principalOut) / Number(l.principal) * 100;
-  return progBar(pct, `${rupee(l.closed_on ? l.principal : Number(l.principal) - b.principalOut)} of ${rupee(l.principal)} principal repaid`, `${Math.round(pct)}%`, true); };
+  return progBar(pct, t("{a} of {b} principal repaid", { a: rupee(l.closed_on ? l.principal : Number(l.principal) - b.principalOut), b: rupee(l.principal) }), `${Math.round(pct)}%`, true); };
 const rdName = (r) => `RD ${r.rd_no}${r.account_no ? " (A/c " + r.account_no + ")" : ""}`;
 const maturity = (r) => { const s = parseYmd(r.start_date); return new Date(s.getFullYear(), s.getMonth() + r.total_months - 1, 1); };
 
@@ -528,7 +701,7 @@ async function fetchAll(table, order) {
   return out;
 }
 async function loadData() {
-  $("view").innerHTML = `<div class="card muted">Loading…</div>`;
+  if (!persons.length) $("view").innerHTML = skeleton();
   try {
     [persons, rds, payments, loans, loanPays] = await Promise.all([fetchAll("persons", "name"), fetchAll("rds", "rd_no"), fetchAll("rd_payments", "month"),
       fetchAll("loans", "loan_no"), fetchAll("loan_payments", "month")]);
@@ -585,57 +758,81 @@ function instalmentTable(r, st, adminMode) {
     let status, action = "";
     if (p) {
       const lateDays = Math.round((parseYmd(p.paid_on) - i.due) / DAY);
-      status = (lateDays > 0 ? `<span class="badge" style="background:#fff0e0;color:#b9770e">Late payment · ${lateDays} day${lateDays > 1 ? "s" : ""}</span>` : `<span class="badge b-ok">Paid on time</span>`) +
+      status = (lateDays > 0 ? `<span class="badge b-late">${t("Late payment · {n} day(s)", { n: lateDays })}</span>` : `<span class="badge b-ok">${t("Paid on time")}</span>`) +
         ` <span class="muted">${fmtDate(parseYmd(p.paid_on))} · ${rupee(p.amount)}${p.note ? " · " + esc(p.note) : ""}</span>`;
       if (showReceipt) action = `<a class="btn wa small" target="_blank" rel="noopener" title="Send receipt" href="${waLinkText(person.phone, receiptText(person, r, p))}">Receipt</a>`;
       if (adminMode) action += ` <button class="small" data-undo="${p.id}">Undo</button>`;
     } else {
       const d = Math.round((i.due - today) / DAY);
       const remind = new Date(i.first.getFullYear(), i.first.getMonth(), REMIND_DAY);
-      status = i.due < today ? `<span class="badge b-over">Pending (late)</span>` : today >= remind ? `<span class="badge b-due">Due ${fmtDate(i.due)}</span>` : `<span class="muted">Upcoming</span>`;
+      status = i.due < today ? `<span class="badge b-over">${t("Pending (late)")}</span>` : today >= remind ? `<span class="badge b-due">${t("Due {d}", { d: fmtDate(i.due) })}</span>` : `<span class="muted">${t("Upcoming")}</span>`;
       if (adminMode && i.due - today <= 31 * DAY) action = `<button class="small" data-pay="${r.id}" data-month="${i.month}">Mark paid</button>`;
     }
     return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td>${status}</td>${showReceipt ? `<td>${action}</td>` : ""}</tr>`;
   }).join("");
-  return `<table><thead><tr><th>#</th><th>Month</th><th class="hide-sm">Due date</th><th>Status</th>${showReceipt ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table><thead><tr><th>#</th><th>${t("Month")}</th><th class="hide-sm">${t("Due date")}</th><th>${t("Status")}</th>${showReceipt ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /* ===== Customer view ===== */
 function renderCustomerHome() {
   const me = persons[0];
-  if (!me) { $("view").innerHTML = `<div class="card">No RD details found for your login. Please contact your agent.</div>`; return; }
-  const list = rdsByPerson.get(me.id) || [];
+  if (!me) { $("view").innerHTML = emptyState("🔍", t("No details found for your login. Please contact your agent.")); return; }
+  const list = rdsByPerson.get(me.id) || [], myLoans = loansByPerson.get(me.id) || [];
   const sts = list.map(r => ({ r, st: statusOf(r) }));
   const totalPaid = sts.reduce((s, x) => s + x.st.paidAmt, 0);
+  // next payments box
+  const today = todayDate(), upcoming = [];
+  for (const { r, st } of sts) if (!r.closed_on && st.unpaid.length) {
+    const i = st.overdue[0] || st.unpaid[0];
+    upcoming.push({ name: rdName(r), due: i.due, amt: st.overdue.length ? st.overdue.length * r.monthly_amount : Number(r.monthly_amount), over: st.overdue.length });
+  }
+  for (const l of myLoans) { if (l.closed_on) continue; const st = loanSt(l), b = loanBalance(l, st);
+    if (st.kind === "princ") upcoming.push({ name: loanName(l) + " – " + t("Principal to return"), due: null, amt: b.principalOut, over: 1 });
+    else if (st.unpaid.length) { const i = st.overdue[0] || st.unpaid[0]; upcoming.push({ name: loanName(l), due: i.due, amt: st.overdue.length ? b.overdueAmt : b.nextAmt, over: st.overdue.length }); } }
+  upcoming.sort((a, b) => (a.due || 0) - (b.due || 0));
+  const soon = upcoming.filter(u => u.over || (u.due && u.due - today <= 31 * DAY));
+  const when = (u) => { if (!u.due) return t("late by {n} day(s)", { n: "" }).replace(/\s+$/, "");
+    const d = Math.round((u.due - today) / DAY);
+    return d < 0 ? t("late by {n} day(s)", { n: -d }) : d === 0 ? t("due today") : t("due in {n} day(s)", { n: d }); };
+  const nextBox = soon.length ? `
+    <div class="card nextbox">
+      <div class="muted" style="color:#ede9fe">${t("Next payment")}</div>
+      ${soon.map(u => `<div class="row" style="border-color:rgba(255,255,255,.25)"><div class="info"><b>${esc(u.name)}</b>
+          <div style="opacity:.9;font-size:13px">${u.due ? fmtDate(u.due) + " · " : ""}${when(u)}</div></div>
+        <div style="font-size:22px;font-weight:800">${rupee(u.amt)}</div></div>`).join("")}
+      ${soon.length > 1 ? `<div class="row" style="border-color:rgba(255,255,255,.35)"><div class="info">${t("Total to pay now")}</div><div style="font-size:22px;font-weight:800">${rupee(soon.reduce((s, u) => s + u.amt, 0))}</div></div>` : ""}
+    </div>`
+    : (list.length || myLoans.length) ? `<div class="card nextbox ok"><div style="font-size:18px;font-weight:700">${t("All payments are up to date 🎉")}</div><div style="opacity:.9">${t("Nothing to pay right now. Thank you!")}</div></div>` : "";
   $("view").innerHTML = `
-    <div class="card"><div class="row" style="border:none;padding:0">${avatarHtml(me, 52)}<div class="info"><h2 style="margin:0">Hello, ${esc(me.name)} 👋</h2>
-      <div class="muted">${list.length} RD${list.length !== 1 ? "s" : ""} · Total paid ${rupee(totalPaid)}</div></div>
-      <button class="small" data-cnav="profile">My Profile</button></div></div>
+    <div class="card"><div class="row" style="border:none;padding:0">${avatarHtml(me, 52)}<div class="info"><h2 style="margin:0">${t("Hello")}, ${esc(me.name)} 👋</h2>
+      <div class="muted">${t("{n} RD(s)", { n: list.length })}${myLoans.length ? " · " + t("{n} loan(s)", { n: myLoans.length }) : ""} · ${t("Total paid {a}", { a: rupee(totalPaid) })}</div></div>
+      <button class="small" data-cnav="profile">${t("My Profile")}</button></div></div>
+    ${nextBox}
     ${sts.map(({ r, st }) => `
-      <div class="card">
+      <div class="card" style="${stripe(st.kind)}">
         <div class="row" style="border:none;padding-top:0">
           <div class="info"><h3>${esc(rdName(r))}</h3>
-            <div class="muted">${rupee(r.monthly_amount)}/month · due on day ${r.due_day}</div></div>
+            <div class="muted">${t("{a}/month", { a: rupee(r.monthly_amount) })} · ${t("due on {d} every month", { d: ordL(r.due_day) })}</div></div>
           ${badge(st)}${lateBadge(st)}
         </div>
         <div class="kv">
-          <div>Started</div><div>${fmtMonth(parseYmd(r.start_date))}</div>
-          <div>Last instalment</div><div>${fmtMonth(maturity(r))}</div>
-          <div>Paid</div><div>${st.paidCount} of ${st.total} months · ${rupee(st.paidAmt)}</div>
+          <div>${t("Started")}</div><div>${fmtMonth(parseYmd(r.start_date))}</div>
+          <div>${t("Last instalment")}</div><div>${fmtMonth(maturity(r))}</div>
           <div style="grid-column:1/-1">${rdProg(r, st)}</div>
-          ${st.late.length ? `<div>Late payments</div><div style="color:#b9770e">${st.late.length} month(s): ${st.late.map(i => fmtMonth(i.first)).join(", ")}</div>` : ""}
-          ${st.kind === "over" && !r.closed_on ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(st.overdue.length * r.monthly_amount)}</div>` : ""}
-          ${st.next && !r.closed_on ? `<div>Next due</div><div>${fmtDate(st.next.due)}</div>` : ""}
-          ${r.advance_amount ? `<div>Advance taken</div><div>${advTxt(r)} (deducted at closing)</div>` : ""}
-          ${r.closed_on ? `<div>Closed on</div><div>${fmtDate(parseYmd(r.closed_on))}</div>
-            <div>Principal</div><div>${rupee(r.principal)}</div><div>Bonus</div><div>${rupee(r.bonus)}</div>
-            ${r.advance_amount ? `<div>Less advance</div><div>− ${rupee(r.advance_amount)}</div>` : ""}
-            <div>Total received</div><div><b>${rupee(r.payout)}</b></div>` : ""}
+          ${st.late.length ? `<div>${t("Late payments")}</div><div style="color:#b9770e">${t("{n} month(s)", { n: st.late.length })}: ${st.late.map(i => fmtMonth(i.first)).join(", ")}</div>` : ""}
+          ${st.kind === "over" && !r.closed_on ? `<div>${t("Pending")}</div><div style="color:var(--red)">${t("{n} month(s)", { n: st.overdue.length })} · ${rupee(st.overdue.length * r.monthly_amount)}</div>` : ""}
+          ${st.next && !r.closed_on ? `<div>${t("Next due")}</div><div>${fmtDate(st.next.due)}</div>` : ""}
+          ${r.advance_amount ? `<div>${t("Advance taken")}</div><div>${advTxt(r)} (${t("deducted at closing")})</div>` : ""}
+          ${r.closed_on ? `<div>${t("Closed on")}</div><div>${fmtDate(parseYmd(r.closed_on))}</div>
+            <div>${t("Principal")}</div><div>${rupee(r.principal)}</div><div>${t("Bonus")}</div><div>${rupee(r.bonus)}</div>
+            ${r.advance_amount ? `<div>${t("Less advance")}</div><div>− ${rupee(r.advance_amount)}</div>` : ""}
+            <div>${t("Total received")}</div><div><b>${rupee(r.payout)}</b></div>` : ""}
         </div>
-        <div class="actions left"><button class="small" data-toggle="t_${r.id}">Show all months</button></div>
+        <div class="actions left"><button class="small" data-toggle="t_${r.id}" data-label-hide="${t("Hide all months")}">${t("Show all months")}</button></div>
         <div id="t_${r.id}" class="hidden" style="margin-top:8px">${instalmentTable(r, st, false)}</div>
-      </div>`).join("") || ((loansByPerson.get(me.id) || []).length ? "" : `<div class="card muted">No RDs yet.</div>`)}
-    ${customerLoansHtml(me)}`;
+      </div>`).join("")}
+    ${customerLoansHtml(me)}
+    ${!list.length && !myLoans.length ? emptyState("🌱", t("No RDs or loans yet.")) : ""}`;
 }
 
 /* ===== Admin: dashboard ===== */
@@ -657,22 +854,23 @@ function renderDashboard() {
   const ready = rds.filter(r => statusOf(r).kind === "done");
   const pById = new Map(persons.map(p => [p.id, p]));
   const pendingAmt = rds.reduce((s, r) => { const st = statusOf(r); return s + st.overdue.length * r.monthly_amount; }, 0);
-  const groupRow = ({ p, items }) => `<div class="row"><div class="info">
+  const groupRow = ({ p, items }) => `<div class="row striped" style="${stripe(worst(items.map(x => x.st)).kind)}">${avatarHtml(p, 36)}<div class="info">
       <div class="link" data-person="${p.id}">${esc(p.name)}</div><div class="muted">📱 ${esc(p.phone)}</div>
       ${items.map(x => rdLine(x.r, x.st)).join("")}</div>
       <a class="btn wa small" target="_blank" rel="noopener" href="${waLinkText(p.phone, reminderText(p, items))}">WhatsApp</a></div>`;
   $("view").innerHTML = `
     <div class="card" id="monthReport"></div>
+    ${rds.length ? rdCharts() : ""}
     <div class="stats">
       <div class="stat"><div class="n">${persons.length}</div><div class="l">Customers · ${activeRds} active RDs</div></div>
       <div class="stat"><div class="n" style="color:var(--red)">${over.length}</div><div class="l">Overdue · ${rupee(pendingAmt)}</div></div>
       <div class="stat"><div class="n" style="color:var(--amber)">${due.length}</div><div class="l">Due this month (by ${DEFAULT_DUE_DAY}th)</div></div>
     </div>
-    <div class="card"><h2>Overdue</h2>${over.map(groupRow).join("") || `<div class="muted">No overdue payments.</div>`}</div>
-    <div class="card"><h2>Due this month – send reminders</h2>${due.map(groupRow).join("") || `<div class="muted">No pending instalments for this month.</div>`}</div>
+    <div class="card"><h2>Overdue</h2>${over.map(groupRow).join("") || `<div class="empty-in"><div class="ico">🎉</div>No overdue payments – great!</div>`}</div>
+    <div class="card"><h2>Due this month – send reminders</h2>${due.map(groupRow).join("") || `<div class="empty-in"><div class="ico">✅</div>Everyone has paid for this month.</div>`}</div>
     ${ready.length ? `<div class="card"><h2>Ready to close (all months paid)</h2>${ready.map(r => { const p = pById.get(r.person_id); return `<div class="row"><div class="info">
       <div class="link" data-person="${p.id}">${esc(p.name)}</div>${rdLine(r, statusOf(r))}</div></div>`; }).join("")}</div>` : ""}
-    ${persons.length ? "" : `<div class="card">No customers yet. <button class="primary" data-add-person>Add your first customer</button></div>`}`;
+    ${persons.length ? "" : emptyState("👋", "Welcome! Start by adding your first customer.", `<button class="primary" data-add-person>+ Add your first customer</button>`)}`;
   renderMonthReport();
 }
 
@@ -731,7 +929,7 @@ function renderMonthReport() {
       return `<tr><td>${fmtDate(parseYmd(r.advance_on))}</td><td><span class="link" data-rd="${r.id}">${esc(p?.name || "")} – RD ${r.rd_no}</span></td><td>${rupee(r.advance_amount)}</td><td class="hide-sm">${r.closed_on ? "Deducted at closing" : "Outstanding"}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No advances given in ${label}.</div>`}</div>
     <div id="repPays" class="hidden" style="margin-top:8px">${pays.length ? `<table><thead><tr><th>Paid on</th><th>Customer</th><th class="hide-sm">For month</th><th>Amount</th></tr></thead><tbody>${pays.map(pm => {
       const r = rById.get(pm.rd_id), p = r && pById.get(r.person_id), late = r && parseYmd(pm.paid_on) > dueOf(r, pm.month);
-      return `<tr><td>${fmtDate(parseYmd(pm.paid_on))}</td><td><span class="link" data-rd="${r?.id}">${esc(p?.name || "")} – RD ${r?.rd_no}</span>${late ? ` <span class="badge" style="background:#fff0e0;color:#b9770e">Late</span>` : ""}</td><td class="hide-sm">${fmtMonth(parseYmd(pm.month))}</td><td>${rupee(pm.amount)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No payments in ${label}.</div>`}</div>
+      return `<tr><td>${fmtDate(parseYmd(pm.paid_on))}</td><td><span class="link" data-rd="${r?.id}">${esc(p?.name || "")} – RD ${r?.rd_no}</span>${late ? ` <span class="badge b-late">Late</span>` : ""}</td><td class="hide-sm">${fmtMonth(parseYmd(pm.month))}</td><td>${rupee(pm.amount)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No payments in ${label}.</div>`}</div>
     <div id="repClosed" class="hidden" style="margin-top:8px">${closed.length ? `<table><thead><tr><th>Closed on</th><th>Customer</th><th class="hide-sm">Principal</th><th class="hide-sm">Bonus</th><th class="hide-sm">Advance</th><th>Payout</th></tr></thead><tbody>${closed.map(r => {
       const p = pById.get(r.person_id);
       return `<tr><td>${fmtDate(parseYmd(r.closed_on))}</td><td><span class="link" data-rd="${r.id}">${esc(p?.name || "")} – RD ${r.rd_no}</span></td><td class="hide-sm">${rupee(r.principal)}</td><td class="hide-sm">${rupee(r.bonus)}</td><td class="hide-sm">${r.advance_amount ? "− " + rupee(r.advance_amount) : "–"}</td><td>${rupee(r.payout)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No RDs closed in ${label}.</div>`}</div>`;
@@ -770,14 +968,15 @@ function renderPersons() {
       const matched = rdFilter ? prds.filter(rdMatch) : prds;
       if (rdFilter && !matched.length) continue;
       rdCount += matched.length; rdTotal += matched.reduce((s, r) => s + Number(r.monthly_amount), 0);
-      rows.push(`<div class="row">${avatarHtml(p, 38)}<div class="info">
+      const pst = worst([...prds.map(r => statusOf(r)), ...(loansByPerson.get(p.id) || []).map(l => loanSt(l))]);
+      rows.push(`<div class="row striped" style="${stripe(pst?.kind)}">${avatarHtml(p, 38)}<div class="info">
           <div class="link" data-person="${p.id}">${esc(p.name)}</div>
           <div class="muted">📱 ${esc(p.phone)} · ${prds.length} RD${prds.length !== 1 ? "s" : ""}${(loansByPerson.get(p.id) || []).length ? ` · ${(loansByPerson.get(p.id) || []).length} loan(s)` : ""} · ${p.user_id ? "🔑 Login active" : "No login"}</div>
           ${rdFilter ? matched.map(r => `<div class="rdline"><b class="link" data-rd="${r.id}">RD ${r.rd_no}</b> <span class="muted">${r.account_no ? "A/c " + esc(r.account_no) + " · " : ""}${rupee(r.monthly_amount)}/month · from ${fmtMonth(parseYmd(r.start_date))}</span> ${badge(statusOf(r))}</div>`).join("") : ""}
         </div>${rdFilter ? "" : badge(worst([...prds.map(r => statusOf(r)), ...(loansByPerson.get(p.id) || []).map(l => loanSt(l))]))}</div>`);
     }
     $("f_count").textContent = `${rows.length} customer${rows.length !== 1 ? "s" : ""} · ${rdCount} RD${rdCount !== 1 ? "s" : ""} · ${rupee(rdTotal)}/month`;
-    $("plist").innerHTML = rows.join("") || `<div class="muted">${persons.length ? "No customers match these filters." : "No customers yet."}</div>`;
+    $("plist").innerHTML = rows.join("") || (persons.length ? `<div class="empty-in"><div class="ico">🔍</div>No customers match these filters.</div>` : `<div class="empty-in"><div class="ico">👥</div>No customers yet.<div class="actions" style="justify-content:center"><button class="primary small" data-add-person>+ Add customer</button></div></div>`);
   };
   ["search", "f_start", "f_amt", "f_status"].forEach(id => $(id).addEventListener(id === "search" ? "input" : "change", draw));
   $("f_clear").onclick = () => { $("search").value = ""; $("f_start").value = ""; $("f_amt").value = ""; $("f_status").value = ""; draw(); };
@@ -815,7 +1014,7 @@ function renderPerson(id) {
       <div class="row" style="border:none;padding-top:0"><h2 class="info" style="margin:0">RDs (${prds.length})</h2>
         <button class="primary small" data-add-rd="${p.id}">+ Add RD</button></div>
       ${prds.map(r => { const st = statusOf(r); return `
-        <div class="rdcard"><div class="row" style="border:none;padding:0">
+        <div class="rdcard" style="${stripe(st.kind)}"><div class="row" style="border:none;padding:0">
           <div class="info"><div class="link" data-rd="${r.id}">${esc(rdName(r))}</div>
             ${advTag(r)}<div class="muted">${rupee(r.monthly_amount)}/month · day ${r.due_day} · ${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} · paid ${st.paidCount}/${st.total} (${rupee(st.paidAmt)})</div>${rdProg(r, st)}</div>
           ${badge(st)}${lateBadge(st)}
@@ -1126,7 +1325,7 @@ document.addEventListener("click", async (e) => {
   }
   else if (d.nav) go(d.nav);
   else if (d.toggle) { const el = $(d.toggle); el.classList.toggle("hidden"); if (!t.dataset.label) t.dataset.label = t.textContent;
-    t.textContent = el.classList.contains("hidden") ? t.dataset.label : t.dataset.label.replace(/^Show/, "Hide"); }
+    t.textContent = el.classList.contains("hidden") ? t.dataset.label : (t.dataset.labelHide || t.dataset.label.replace(/^Show/, "Hide")); }
   else if (d.person) go("person", { person: d.person });
   else if (d.rd) go("rd", { rd: d.rd });
   else if (d.pay) openPayDlg(d.pay, d.month);
@@ -1295,7 +1494,7 @@ function personLoansCard(p) {
       ${items.length ? `<a class="btn wa small" target="_blank" rel="noopener" href="${waLinkText(p.phone, loanReminderText(p, items))}">EMI reminder</a>` : ""}
       <button class="primary small" data-add-loan="${p.id}">+ Give loan</button></div>
     ${pl.map(l => { const st = loanSt(l), c = loanCalc(l), b = loanBalance(l, st); return `
-      <div class="rdcard"><div class="row" style="border:none;padding:0">
+      <div class="rdcard" style="${stripe(st.kind)}"><div class="row" style="border:none;padding:0">
         <div class="info"><div class="link" data-loan="${l.id}">${esc(loanName(l))}</div>
           <div class="muted">${isIO(l) ? "Interest-only · " : ""}${rupee(l.principal)} at ${l.rate_pct}%/month · ${l.closed_on ? "" : `next ${isIO(l) ? "interest" : "EMI"} ${rupee(b.nextAmt)} · `}${l.months} months · paid ${st.paidCount}/${st.total} · balance ${rupee(b.dueLeft)}${b.pendingPrincipal > 0 ? ` · <b style="color:var(--red)">pending principal ${rupee(b.pendingPrincipal)}</b>` : ""}</div>${loanProg(l, b)}</div>
         ${badge(st)}${lateBadge(st)}
@@ -1309,25 +1508,25 @@ function personLoansCard(p) {
 function customerLoansHtml(me) {
   const pl = loansByPerson.get(me.id) || [];
   return pl.map(l => { const st = loanSt(l), c = loanCalc(l), b = loanBalance(l, st); return `
-    <div class="card">
+    <div class="card" style="${stripe(st.kind)}">
       <div class="row" style="border:none;padding-top:0">
-        <div class="info"><h3>${esc(loanName(l))}</h3><div class="muted">${isIO(l) ? "Interest-only loan" : "EMI loan"} of ${rupee(l.principal)} · ${l.rate_pct}% per month</div></div>
-        ${badge(st)}
+        <div class="info"><h3>${esc(loanName(l))}</h3><div class="muted">${t("{t} of {a} · {r}% per month", { t: t(isIO(l) ? "Interest-only loan" : "EMI loan"), a: rupee(l.principal), r: l.rate_pct })}</div></div>
+        ${badge(st)}${lateBadge(st)}
       </div>
       <div class="kv">
-        ${isIO(l) ? `<div>Monthly interest</div><div>${rupee(b.monthlyInterest)} (${l.rate_pct}% of outstanding, due on ${ord(l.due_day)}) · principal due by ${fmtMonth(loanEnd(l))}</div>`
-          : `<div>EMI</div><div>principal ${rupee(c.principalPart)} + ${l.rate_pct}% interest on outstanding · ${l.months} months (due on ${ord(l.due_day)})${l.closed_on ? "" : ` · next ${rupee(b.nextAmt)}`}</div>`}
-        <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))}</div>
-        <div>Paid</div><div>${st.paidCount} of ${st.total} months · ${rupee(st.paidAmt)}${st.intOnly.length && !isIO(l) ? ` (${st.intOnly.length} interest only)` : ""}</div>
+        ${isIO(l) ? `<div>${t("Monthly interest")}</div><div>${rupee(b.monthlyInterest)} (${t("{r}% of outstanding principal", { r: l.rate_pct })}) · ${t("principal due by {m}", { m: fmtMonth(loanEnd(l)) })}</div>`
+          : `<div>${t("EMI")}</div><div>${t("principal {p} + {r}% interest on outstanding", { p: rupee(c.principalPart), r: l.rate_pct })} · ${t("{n} months", { n: l.months })} · ${t("due on {d} every month", { d: ordL(l.due_day) })}${l.closed_on ? "" : ` · <b>${t("next {a}", { a: rupee(b.nextAmt) })}</b>`}</div>`}
+        <div>${t("Period")}</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))}</div>
+        <div>${t("Paid")}</div><div>${t("{n} of {t} months", { n: st.paidCount, t: st.total })} · ${rupee(st.paidAmt)}${st.intOnly.length && !isIO(l) ? ` (${t("{n} interest only", { n: st.intOnly.length })})` : ""}</div>
         <div style="grid-column:1/-1">${loanProg(l, b)}</div>
-        ${b.repaid ? `<div>Principal repaid</div><div>${rupee(b.repaid)}</div>` : ""}
-        ${!l.closed_on ? `<div>Principal outstanding</div><div>${rupee(b.principalOut)}${b.pendingPrincipal > 0 ? ` · <span style="color:var(--red)">pending now ${rupee(b.pendingPrincipal)}</span>` : ""}</div>` : ""}
-        ${st.late.length ? `<div>Late payments</div><div style="color:#b9770e">${st.late.length}: ${st.late.map(i => fmtMonth(i.first)).join(", ")}</div>` : ""}
-        ${st.kind === "over" ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(b.overdueAmt)}</div>` : ""}
-        ${st.next && !l.closed_on ? `<div>Next EMI</div><div>${fmtDate(st.next.due)}</div>` : ""}
-        ${l.closed_on ? `<div>Closed on</div><div>${fmtDate(parseYmd(l.closed_on))}</div>` : `<div>Balance to pay</div><div><b>${rupee(b.dueLeft)}</b></div>`}
+        ${b.repaid ? `<div>${t("Principal repaid")}</div><div>${rupee(b.repaid)}</div>` : ""}
+        ${!l.closed_on ? `<div>${t("Principal outstanding")}</div><div>${rupee(b.principalOut)}${b.pendingPrincipal > 0 ? ` · <span style="color:var(--red)">${t("pending now {a}", { a: rupee(b.pendingPrincipal) })}</span>` : ""}</div>` : ""}
+        ${st.late.length ? `<div>${t("Late payments")}</div><div style="color:#b9770e">${st.late.length}: ${st.late.map(i => fmtMonth(i.first)).join(", ")}</div>` : ""}
+        ${st.kind === "over" ? `<div>${t("Pending")}</div><div style="color:var(--red)">${t("{n} month(s)", { n: st.overdue.length })} · ${rupee(b.overdueAmt)}</div>` : ""}
+        ${st.next && !l.closed_on ? `<div>${t("Next EMI")}</div><div>${fmtDate(st.next.due)}</div>` : ""}
+        ${l.closed_on ? `<div>${t("Closed on")}</div><div>${fmtDate(parseYmd(l.closed_on))}</div>` : `<div>${t("Balance to pay")}</div><div><b>${rupee(b.dueLeft)}</b></div>`}
       </div>
-      <div class="actions left"><button class="small" data-toggle="lt_${l.id}">Show all EMIs</button></div>
+      <div class="actions left"><button class="small" data-toggle="lt_${l.id}" data-label-hide="${t("Hide all EMIs")}">${t("Show all EMIs")}</button></div>
       <div id="lt_${l.id}" class="hidden" style="margin-top:8px">${loanTable(l, st, false)}</div>
     </div>`; }).join("");
 }
@@ -1341,29 +1540,29 @@ function loanTable(l, st, adminMode) {
     let status, action = "";
     if (p) {
       const lateDays = Math.round((parseYmd(p.paid_on) - i.due) / DAY);
-      status = (lateDays > 0 ? `<span class="badge" style="background:#fff0e0;color:#b9770e">Late · ${lateDays} day${lateDays > 1 ? "s" : ""}</span>` : `<span class="badge b-ok">Paid on time</span>`) +
-        (p.kind === "interest" && !isIO(l) ? ` <span class="badge" style="background:#efe7fb;color:#6c3fb5">Interest only</span>` : "") +
+      status = (lateDays > 0 ? `<span class="badge b-late">${t("Late payment · {n} day(s)", { n: lateDays })}</span>` : `<span class="badge b-ok">${t("Paid on time")}</span>`) +
+        (p.kind === "interest" && !isIO(l) ? ` <span class="badge b-adv">${t("Interest only")}</span>` : "") +
         ` <span class="muted">${fmtDate(parseYmd(p.paid_on))} · ${rupee(p.amount)}${p.note ? " · " + esc(p.note) : ""}</span>`;
       if (adminMode && person) action = `<a class="btn wa small" target="_blank" rel="noopener" href="${waLinkText(person.phone, loanReceiptText(person, l, p))}">Receipt</a>`;
       if (canEdit) action += ` <button class="small" data-undo-loan="${p.id}">Undo</button>`;
     } else if (l.closed_on) {
-      status = `<span class="muted">Settled at closing</span>`;
+      status = `<span class="muted">${t("Settled at closing")}</span>`;
     } else if (st.notNeeded?.has(i.month)) {
-      status = `<span class="muted">Not needed – principal fully repaid</span>`;
+      status = `<span class="muted">${t("Not needed – principal fully repaid")}</span>`;
     } else {
       const remind = new Date(i.first.getFullYear(), i.first.getMonth(), REMIND_DAY);
-      status = i.due < today ? `<span class="badge b-over">Pending (late)</span>` : today >= remind ? `<span class="badge b-due">Due ${fmtDate(i.due)}</span>` : `<span class="muted">Upcoming</span>`;
+      status = i.due < today ? `<span class="badge b-over">${t("Pending (late)")}</span>` : today >= remind ? `<span class="badge b-due">${t("Due {d}", { d: fmtDate(i.due) })}</span>` : `<span class="muted">${t("Upcoming")}</span>`;
       if (canEdit && i.due - today <= 31 * DAY) action = `<button class="small" data-pay-loan="${l.id}" data-month="${i.month}">Mark paid</button>`;
     }
-    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td class="hide-sm">${p ? rupee(p.amount) : b.expect.get(i.month) ? `${rupee(b.expect.get(i.month).amount)}<div class="muted" style="font-size:11px">${isIO(l) ? "" : `${rupee(b.expect.get(i.month).principal)} + `}${rupee(b.expect.get(i.month).interest)} int.</div>` : "–"}</td><td>${status}</td>${adminMode ? `<td>${action}</td>` : ""}</tr>`;
+    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td class="hide-sm">${p ? rupee(p.amount) : b.expect.get(i.month) ? `${rupee(b.expect.get(i.month).amount)}<div class="muted" style="font-size:11px">${isIO(l) ? "" : `${rupee(b.expect.get(i.month).principal)} + `}${rupee(b.expect.get(i.month).interest)} ${t("int.")}</div>` : "–"}</td><td>${status}</td>${adminMode ? `<td>${action}</td>` : ""}</tr>`;
   }).join("");
-  return `<table><thead><tr><th>#</th><th>Month</th><th class="hide-sm">Due date</th><th class="hide-sm">${isIO(l) ? "Interest" : "EMI"} amount</th><th>Status</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` + prinTable(l, adminMode);
+  return `<table><thead><tr><th>#</th><th>${t("Month")}</th><th class="hide-sm">${t("Due date")}</th><th class="hide-sm">${t(isIO(l) ? "Interest amount" : "EMI amount")}</th><th>${t("Status")}</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` + prinTable(l, adminMode);
 }
 
 function prinTable(l, adminMode) {
   const list = (prinByLoan.get(l.id) || []).slice().sort((a, b) => a.paid_on.localeCompare(b.paid_on));
   if (!list.length) return "";
-  return `<h3 style="margin:14px 0 6px">Principal repaid</h3><table><thead><tr><th>Paid on</th><th>Amount</th><th>Note</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${list.map(x =>
+  return `<h3 style="margin:14px 0 6px">${t("Principal repaid")}</h3><table><thead><tr><th>${t("Paid on")}</th><th>${t("Amount")}</th><th>${t("Note")}</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${list.map(x =>
     `<tr><td>${fmtDate(parseYmd(x.paid_on))}</td><td>${rupee(x.amount)}</td><td class="muted">${esc(x.note || "")}</td>${adminMode ? `<td>${l.closed_on ? "" : `<button class="small" data-undo-prin="${x.id}">Undo</button>`}</td>` : ""}</tr>`).join("")}</tbody></table>`;
 }
 function prinReceiptText(p, l, x) {
@@ -1441,7 +1640,7 @@ function renderLoanDashboard() {
   const outPrincipal = active.reduce((s, l) => s + loanBalance(l).principalOut, 0);
   const outDue = active.reduce((s, l) => s + loanBalance(l).dueLeft, 0);
   const overAmt = loans.reduce((s, l) => s + loanBalance(l).overdueAmt, 0);
-  const groupRow = ({ p, items }) => `<div class="row"><div class="info">
+  const groupRow = ({ p, items }) => `<div class="row striped" style="${stripe(worst(items.map(x => x.st)).kind)}">${avatarHtml(p, 36)}<div class="info">
       <div class="link" data-person="${p.id}">${esc(p.name)}</div><div class="muted">📱 ${esc(p.phone)}</div>
       ${items.map(x => loanLine(x.l, x.st)).join("")}</div>
       <a class="btn wa small" target="_blank" rel="noopener" href="${waLinkText(p.phone, loanReminderText(p, items))}">WhatsApp</a></div>`;
@@ -1495,11 +1694,12 @@ function renderLoanDashboard() {
       <div class="actions left"><button class="small" data-toggle="lrepPays">Show EMI payments (${pays.length})</button><button class="small" data-toggle="lrepGiven">Show loans given (${given.length})</button></div>
       <div id="lrepPays" class="hidden" style="margin-top:8px">${pays.length ? `<table><thead><tr><th>Paid on</th><th>Customer</th><th class="hide-sm">For month</th><th>Amount</th></tr></thead><tbody>${pays.map(x => {
         const l = lById.get(x.loan_id), p = l && pById.get(l.person_id), late = l && parseYmd(x.paid_on) > dueOf(l, x.month);
-        return `<tr><td>${fmtDate(parseYmd(x.paid_on))}</td><td><span class="link" data-loan="${l?.id}">${esc(p?.name || "")} – Loan ${l?.loan_no}</span>${late ? ` <span class="badge" style="background:#fff0e0;color:#b9770e">Late</span>` : ""}</td><td class="hide-sm">${fmtMonth(parseYmd(x.month))}</td><td>${rupee(x.amount)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No EMI payments in ${label}.</div>`}</div>
+        return `<tr><td>${fmtDate(parseYmd(x.paid_on))}</td><td><span class="link" data-loan="${l?.id}">${esc(p?.name || "")} – Loan ${l?.loan_no}</span>${late ? ` <span class="badge b-late">Late</span>` : ""}</td><td class="hide-sm">${fmtMonth(parseYmd(x.month))}</td><td>${rupee(x.amount)}</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No EMI payments in ${label}.</div>`}</div>
       <div id="lrepGiven" class="hidden" style="margin-top:8px">${given.length ? `<table><thead><tr><th>Given on</th><th>Customer</th><th>Amount</th><th class="hide-sm">Fee</th><th class="hide-sm">Rate</th></tr></thead><tbody>${given.map(l => {
         const p = pById.get(l.person_id);
         return `<tr><td>${fmtDate(parseYmd(l.given_on))}</td><td><span class="link" data-loan="${l.id}">${esc(p?.name || "")} – Loan ${l.loan_no}</span></td><td>${rupee(l.principal)}</td><td class="hide-sm">${rupee(l.processing_fee)}</td><td class="hide-sm">${l.rate_pct}%</td></tr>`; }).join("")}</tbody></table>` : `<div class="muted">No loans given in ${label}.</div>`}</div>
     </div>
+    ${loans.length ? loanCharts() : ""}
     <div class="stats">
       ${sc(String(active.length), "Active loans")}
       ${sc(rupee(outPrincipal), `Principal outstanding · to collect ${rupee(outDue)}`)}
@@ -1507,12 +1707,12 @@ function renderLoanDashboard() {
       ${sc(String(over.length), `Overdue · ${rupee(overAmt)}`, "var(--red)")}
       ${sc(String(due.length), `EMI due this month`, "var(--amber)")}
     </div>
-    <div class="card"><h2>Overdue EMIs</h2>${over.map(groupRow).join("") || `<div class="muted">No overdue EMIs.</div>`}</div>
-    <div class="card"><h2>EMI due this month – send reminders</h2>${due.map(groupRow).join("") || `<div class="muted">No pending EMIs for this month.</div>`}</div>
+    <div class="card"><h2>Overdue EMIs</h2>${over.map(groupRow).join("") || `<div class="empty-in"><div class="ico">🎉</div>No overdue EMIs – great!</div>`}</div>
+    <div class="card"><h2>EMI due this month – send reminders</h2>${due.map(groupRow).join("") || `<div class="empty-in"><div class="ico">✅</div>No EMIs pending this month.</div>`}</div>
     ${ready.length ? `<div class="card"><h2>Ready to close (all EMIs paid)</h2>${ready.map(l => { const p = pById.get(l.person_id); return `<div class="row"><div class="info">
       <div class="link" data-person="${p.id}">${esc(p.name)}</div>${loanLine(l, loanSt(l))}</div></div>`; }).join("")}</div>` : ""}
     <div class="card"><h2>All active loans (${active.length})</h2>${active.map(l => { const p = pById.get(l.person_id); return `<div class="row"><div class="info">
-      <div class="link" data-person="${p.id}">${esc(p.name)}</div>${loanLine(l, loanSt(l))}</div></div>`; }).join("") || `<div class="muted">No active loans. Use “+ Give loan”.</div>`}</div>`;
+      <div class="link" data-person="${p.id}">${esc(p.name)}</div>${loanLine(l, loanSt(l))}</div></div>`; }).join("") || `<div class="empty-in"><div class="ico">💳</div>No active loans yet.<div class="actions" style="justify-content:center"><button class="primary small" data-add-loan="">+ Give your first loan</button></div></div>`}</div>`;
   $("lrepMonth").onchange = (e) => { loanReportMonth = e.target.value; renderLoanDashboard(); };
 }
 
@@ -1731,7 +1931,7 @@ function showToast(msg, bad) {
 /* ===== Customer: My Profile (view only + own photo) ===== */
 function renderProfile() {
   const me = persons[0];
-  if (!me) { $("view").innerHTML = `<div class="card">No profile found for your login. Please contact your agent.</div>`; return; }
+  if (!me) { $("view").innerHTML = emptyState("🔍", t("No details found for your login. Please contact your agent.")); return; }
   const myRds = rdsByPerson.get(me.id) || [], myLoans = loansByPerson.get(me.id) || [];
   const rdPaid = myRds.reduce((s2, r) => s2 + statusOf(r).paidAmt, 0);
   const loanBal = myLoans.reduce((s2, l) => s2 + loanBalance(l).dueLeft, 0);
@@ -1740,22 +1940,22 @@ function renderProfile() {
     <div class="card" style="text-align:center">
       <div style="margin:6px 0 10px">${avatarHtml(me, 120)}</div>
       <h2 style="margin:0">${esc(me.name)}</h2>
-      <div class="muted">Customer since ${fmtDate(new Date(me.created_at))}</div>
+      <div class="muted">${t("Customer since {d}", { d: fmtDate(new Date(me.created_at)) })}</div>
       <div class="actions" style="justify-content:center">
-        <button class="primary" data-photo="${me.id}">📷 ${hasPhoto ? "Change photo" : "Add profile photo"}</button>
-        ${hasPhoto ? `<button data-photo-del="${me.id}">Remove photo</button>` : ""}
+        <button class="primary" data-photo="${me.id}">📷 ${t(hasPhoto ? "Change photo" : "Add profile photo")}</button>
+        ${hasPhoto ? `<button data-photo-del="${me.id}">${t("Remove photo")}</button>` : ""}
       </div>
-      <div class="muted" style="margin-top:6px">Your photo is private – only you and your agent can see it.</div>
+      <div class="muted" style="margin-top:6px">${t("Your photo is private – only you and your agent can see it.")}</div>
     </div>
-    <div class="card"><h2>My details</h2>
+    <div class="card"><h2>${t("My details")}</h2>
       <div class="kv">
-        <div>Full name</div><div>${esc(me.name)}</div>
-        <div>Mobile number</div><div>${esc(me.phone)}</div>
-        <div>Login ID</div><div>${esc(me.phone)}</div>
-        <div>RDs</div><div>${myRds.length} (${myRds.filter(r => !r.closed_on).length} active) · total paid ${rupee(rdPaid)}</div>
-        <div>Loans</div><div>${myLoans.length} (${myLoans.filter(l => !l.closed_on).length} active)${myLoans.length ? ` · balance to pay ${rupee(loanBal)}` : ""}</div>
+        <div>${t("Full name")}</div><div>${esc(me.name)}</div>
+        <div>${t("Mobile number")}</div><div>${esc(me.phone)}</div>
+        <div>${t("Login ID")}</div><div>${esc(me.phone)}</div>
+        <div>${t("RDs")}</div><div>${t("{n} ({a} active)", { n: myRds.length, a: myRds.filter(r => !r.closed_on).length })} · ${t("total paid {a}", { a: rupee(rdPaid) })}</div>
+        <div>${t("Loans")}</div><div>${t("{n} ({a} active)", { n: myLoans.length, a: myLoans.filter(l => !l.closed_on).length })}${myLoans.length ? ` · ${t("balance to pay {a}", { a: rupee(loanBal) })}` : ""}</div>
       </div>
-      <div class="muted" style="margin-top:10px">ℹ️ To change your name, mobile number or password, please contact your agent.</div>
+      <div class="muted" style="margin-top:10px">ℹ️ ${t("To change your name, mobile number or password, please contact your agent.")}</div>
     </div>`;
 }
 
@@ -1791,6 +1991,16 @@ $("col_list").addEventListener("click", (e) => {
 });
 $("col_list").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.click(); });
 
+/* ---------- Dark mode + language buttons ---------- */
+function setTheme(d) { document.body.classList.toggle("dark", d); $("themeBtn").textContent = d ? "☀️" : "🌙";
+  document.querySelector('meta[name="theme-color"]').content = d ? "#1e1b4b" : "#6d28d9"; try { localStorage.setItem("rdTheme", d ? "dark" : "light"); } catch {} }
+$("themeBtn").onclick = () => setTheme(!document.body.classList.contains("dark"));
+setTheme((() => { try { return localStorage.getItem("rdTheme") === "dark"; } catch { return false; } })());
+function updLangBtn() { $("langBtn").textContent = lang === "kn" ? "English" : "ಕನ್ನಡ"; }
+$("langBtn").onclick = () => { setLang(lang === "kn" ? "en" : "kn"); updLangBtn(); };
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-lang]"); if (b) { setLang(b.dataset.lang); updLangBtn(); } });
+applyStaticLang();
+
 /* ---------- Install as app ---------- */
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
@@ -1808,7 +2018,7 @@ function idleCheck() {
   if (left <= 0) {
     $("idleWarn").classList.add("hidden");
     document.querySelectorAll("dialog[open]").forEach(d => d.close());
-    sb.auth.signOut().then(() => { $("loginErr").textContent = "You were logged out after 15 minutes of no activity. Please log in again."; });
+    sb.auth.signOut().then(() => { $("loginErr").textContent = t("You were logged out after 15 minutes of no activity. Please log in again."); });
   } else if (left <= IDLE_WARN_MS) {
     $("idleSecs").textContent = Math.ceil(left / 1000); $("idleWarn").classList.remove("hidden");
   } else $("idleWarn").classList.add("hidden");
@@ -1822,9 +2032,9 @@ $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault(); $("loginErr").textContent = ""; markActive();
   const id = $("loginId").value.trim();
   const email = id.includes("@") ? id : loginEmail(id);
-  if (!id.includes("@") && cleanPhone(id).length !== 10) { $("loginErr").textContent = "Enter your 10-digit mobile number."; return; }
+  if (!id.includes("@") && cleanPhone(id).length !== 10) { $("loginErr").textContent = t("Enter your 10-digit mobile number."); return; }
   const { error } = await sb.auth.signInWithPassword({ email, password: $("loginPass").value });
-  if (error) $("loginErr").textContent = error.message === "Invalid login credentials" ? "Wrong mobile number / email or password." : error.message;
+  if (error) $("loginErr").textContent = error.message === "Invalid login credentials" ? t("Wrong mobile number / email or password.") : error.message;
 });
 $("logoutBtn").addEventListener("click", () => sb.auth.signOut());
 
@@ -1833,7 +2043,7 @@ async function onSession(session) {
   if (li && Date.now() - Math.max(lastActive, storedActive()) > IDLE_LIMIT_MS) {
     // saved session from long ago (app reopened after idle) -> require login again
     markActive(); await sb.auth.signOut();
-    $("loginErr").textContent = "You were logged out after 15 minutes of no activity. Please log in again."; return;
+    $("loginErr").textContent = t("You were logged out after 15 minutes of no activity. Please log in again."); return;
   }
   if (li) markActive();
   $("login").classList.toggle("hidden", li);
@@ -1849,7 +2059,8 @@ async function onSession(session) {
   $("tabCust").classList.toggle("hidden", role !== "customer");
   $("fab").classList.toggle("hidden", role !== "admin");
   photoUrls = new Map(); lastViewKey = "";
-  $("appTitle").textContent = role === "admin" ? "RD & Loan Tracker" : "My Account";
+  $("appTitle").textContent = role === "admin" ? "RD & Loan Tracker" : t("My Account");
+  $("langBtn").classList.toggle("hidden", role !== "customer"); applyStaticLang(); updLangBtn();
   view = "dashboard";
   go(role === "admin" ? "dashboard" : "home");
   loadData();

@@ -3,8 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1f4e79">
-<title>RD Payment Tracker</title>
+<meta name="theme-color" content="#6d28d9">
+<title>RD & Loan Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RD Tracker">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root { --blue:#1f4e79; --bg:#f4f6f9; --card:#fff; --text:#1d2430; --muted:#6b7480;
@@ -117,6 +124,32 @@
   .hidden-tbl { animation:none; }
   [id^="t_"]:not(.hidden), [id^="lt_"]:not(.hidden), [id^="rep"]:not(.hidden), [id^="lrep"]:not(.hidden) { animation:viewIn .3s ease-out; }
   @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important; } }
+  /* ---------- progress bars ---------- */
+  .prog { margin-top:8px; }
+  .prog .bar { height:9px; border-radius:9px; background:#ede9fe; overflow:hidden; }
+  .prog .fill { height:100%; border-radius:9px; background:linear-gradient(90deg,#6366f1,#a855f7,#ec4899); transition:width .8s cubic-bezier(.2,.7,.3,1); }
+  .prog .fill.green { background:linear-gradient(90deg,#10b981,#22c55e,#84cc16); }
+  .prog .cap { display:flex; justify-content:space-between; font-size:12px; color:#64748b; margin-top:3px; gap:8px; }
+  #view.anim .prog .fill { animation:growBar 1s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes growBar { from { width:0; } }
+  /* ---------- phone tab bar + collect button ---------- */
+  #tabbar { position:fixed; left:0; right:0; bottom:0; z-index:20; background:rgba(255,255,255,.96); backdrop-filter:blur(8px);
+    border-top:1px solid #e9e5ff; box-shadow:0 -4px 18px rgba(79,70,229,.12); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  #tabbar { display:flex; } #tabbar > div { display:flex; flex:1; }
+  #tabbar button { flex:1; border:none; background:none; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:#64748b; padding:4px 2px; border-radius:12px; }
+  #tabbar button span { font-size:20px; line-height:1; }
+  #tabbar button.active { color:#6d28d9; font-weight:700; background:#f3e8ff; }
+  #fab { position:fixed; right:18px; bottom:22px; z-index:21; border:none; color:#fff; font-weight:700; font-size:15px; padding:13px 18px; border-radius:30px;
+    background:linear-gradient(90deg,#16a34a,#10b981); box-shadow:0 8px 22px rgba(16,185,129,.45); animation:pop .4s ease-out; }
+  .pick { display:flex; align-items:center; gap:10px; padding:10px; border-radius:12px; cursor:pointer; border:1px solid transparent; }
+  .pick:hover, .pick:focus { background:#f5f3ff; border-color:#ddd6fe; outline:none; }
+  @media (min-width:701px) { #tabbar { display:none !important; } }
+  @media (max-width:700px) {
+    header nav.admin-nav, header nav.cust-nav { display:none !important; }
+    header { padding:10px 14px; } header h1 { font-size:17px; }
+    main { padding-bottom:90px; }
+    #fab { bottom:calc(76px + env(safe-area-inset-bottom)); right:14px; }
+  }
   /* ---------- avatars ---------- */
   .avatar { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; font-weight:700; color:#fff;
     background:linear-gradient(135deg,#6366f1,#db2777); background-size:cover; background-position:center; vertical-align:middle;
@@ -134,19 +167,33 @@
 
 <header id="topbar" class="hidden">
   <h1 id="appTitle">RD Payment Tracker</h1>
-  <nav id="adminNav" class="hidden">
+  <nav id="adminNav" class="hidden admin-nav">
     <button data-nav="dashboard" class="active">RD Dashboard</button>
     <button data-nav="loans">Loans</button>
     <button data-nav="persons">Customers</button>
     <button data-nav="export">Export</button>
   </nav>
-  <nav id="custNav" class="hidden">
+  <nav id="custNav" class="hidden cust-nav">
     <button data-cnav="home" class="active">My RDs &amp; Loans</button>
     <button data-cnav="profile">My Profile</button>
   </nav>
   <nav><button id="logoutBtn">Logout</button></nav>
   <input type="file" id="photoInput" accept="image/*" class="hidden">
 </header>
+<!-- phone bottom tab bar -->
+<nav id="tabbar" class="hidden">
+  <div id="tabAdmin" class="admin-nav hidden">
+    <button data-nav="dashboard" class="active"><span>🏠</span>RD</button>
+    <button data-nav="loans"><span>💳</span>Loans</button>
+    <button data-nav="persons"><span>👥</span>Customers</button>
+    <button data-nav="export"><span>⬇️</span>Export</button>
+  </div>
+  <div id="tabCust" class="cust-nav hidden">
+    <button data-cnav="home" class="active"><span>🏠</span>My RDs &amp; Loans</button>
+    <button data-cnav="profile"><span>👤</span>My Profile</button>
+  </div>
+</nav>
+<button id="fab" class="hidden" title="Collect a payment">＋ Collect</button>
 
 <div id="idleWarn" class="hidden">⏰ You will be logged out in <b id="idleSecs">60</b>s because of no activity.
   <button class="small" id="idleStay">Stay logged in</button></div>
@@ -331,6 +378,14 @@
   </form>
 </dialog>
 
+<!-- Quick collect -->
+<dialog id="collectDlg">
+  <h2>💵 Collect a payment</h2>
+  <input id="col_q" placeholder="Search name, mobile, RD / loan account…" autocomplete="off">
+  <div id="col_list" style="max-height:55vh;overflow:auto;margin-top:8px"></div>
+  <div class="actions"><button type="button" data-close>Close</button></div>
+</dialog>
+
 <!-- Customer login -->
 <dialog id="loginDlg">
   <form id="loginSetForm">
@@ -435,6 +490,13 @@ function badge(st) {
 function dueOf(r, month) { if (!r) return null; const f = parseYmd(month); const dim = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(); return new Date(f.getFullYear(), f.getMonth(), Math.min(r.due_day, dim)); }
 const advTxt = (r) => r.advance_amount ? `${rupee(r.advance_amount)} on ${fmtDate(parseYmd(r.advance_on))}` : "";
 const advTag = (r) => r.advance_amount ? ` <span class="badge" style="background:#efe7fb;color:#6c3fb5">Advance ${rupee(r.advance_amount)}</span>` : "";
+function progBar(pct, left, right, green) {
+  pct = Math.max(0, Math.min(100, pct));
+  return `<div class="prog"><div class="bar"><div class="fill${green ? " green" : ""}" style="width:${pct.toFixed(1)}%"></div></div><div class="cap"><span>${left}</span><span>${right}</span></div></div>`;
+}
+const rdProg = (r, st) => progBar(st.paidCount / st.total * 100, `${st.paidCount} of ${st.total} months paid · ${rupee(st.paidAmt)} saved`, `${Math.round(st.paidCount / st.total * 100)}%`, !!r.closed_on || st.kind === "done");
+const loanProg = (l, b) => { const pct = l.closed_on ? 100 : (Number(l.principal) - b.principalOut) / Number(l.principal) * 100;
+  return progBar(pct, `${rupee(l.closed_on ? l.principal : Number(l.principal) - b.principalOut)} of ${rupee(l.principal)} principal repaid`, `${Math.round(pct)}%`, true); };
 const rdName = (r) => `RD ${r.rd_no}${r.account_no ? " (A/c " + r.account_no + ")" : ""}`;
 const maturity = (r) => { const s = parseYmd(r.start_date); return new Date(s.getFullYear(), s.getMonth() + r.total_months - 1, 1); };
 
@@ -490,7 +552,7 @@ function go(v, opts = {}) {
   if ("person" in opts) curPerson = opts.person;
   if ("rd" in opts) curRd = opts.rd;
   if ("loan" in opts) curLoan = opts.loan;
-  document.querySelectorAll("#adminNav [data-nav]").forEach(b => b.classList.toggle("active",
+  document.querySelectorAll(".admin-nav [data-nav]").forEach(b => b.classList.toggle("active",
     b.dataset.nav === v || ((v === "person" || v === "rd") && b.dataset.nav === "persons") || (v === "loan" && b.dataset.nav === "loans")));
   render();
 }
@@ -560,6 +622,7 @@ function renderCustomerHome() {
           <div>Started</div><div>${fmtMonth(parseYmd(r.start_date))}</div>
           <div>Last instalment</div><div>${fmtMonth(maturity(r))}</div>
           <div>Paid</div><div>${st.paidCount} of ${st.total} months · ${rupee(st.paidAmt)}</div>
+          <div style="grid-column:1/-1">${rdProg(r, st)}</div>
           ${st.late.length ? `<div>Late payments</div><div style="color:#b9770e">${st.late.length} month(s): ${st.late.map(i => fmtMonth(i.first)).join(", ")}</div>` : ""}
           ${st.kind === "over" && !r.closed_on ? `<div>Pending</div><div style="color:var(--red)">${st.overdue.length} month(s) · ${rupee(st.overdue.length * r.monthly_amount)}</div>` : ""}
           ${st.next && !r.closed_on ? `<div>Next due</div><div>${fmtDate(st.next.due)}</div>` : ""}
@@ -754,7 +817,7 @@ function renderPerson(id) {
       ${prds.map(r => { const st = statusOf(r); return `
         <div class="rdcard"><div class="row" style="border:none;padding:0">
           <div class="info"><div class="link" data-rd="${r.id}">${esc(rdName(r))}</div>
-            ${advTag(r)}<div class="muted">${rupee(r.monthly_amount)}/month · day ${r.due_day} · ${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} · paid ${st.paidCount}/${st.total} (${rupee(st.paidAmt)})</div></div>
+            ${advTag(r)}<div class="muted">${rupee(r.monthly_amount)}/month · day ${r.due_day} · ${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} · paid ${st.paidCount}/${st.total} (${rupee(st.paidAmt)})</div>${rdProg(r, st)}</div>
           ${badge(st)}${lateBadge(st)}
           ${st.kind === "done" ? `<button class="small primary" data-close-rd="${r.id}">Close RD</button>`
             : st.kind !== "closed" ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}
@@ -777,6 +840,7 @@ function renderRd(id) {
         <h2 style="margin:0">${esc(p.name)} – ${esc(rdName(r))}</h2>
         <div class="muted">${rupee(r.monthly_amount)}/month · due on day ${r.due_day} · ${r.total_months} months (${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))})</div>
         <div class="muted">Paid ${st.paidCount}/${st.total} · Total received ${rupee(st.paidAmt)}${r.notes ? " · 📝 " + esc(r.notes) : ""}</div>
+        ${rdProg(r, st)}
       </div>${badge(st)}${lateBadge(st)}</div>
       ${r.closed_on ? `<div class="kv">
         <div>Closed on</div><div>${fmtDate(parseYmd(r.closed_on))}</div>
@@ -1038,7 +1102,7 @@ document.querySelectorAll("dialog [data-close]").forEach(b => b.addEventListener
 /* ---------- Clicks ---------- */
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-cnav],[data-photo],[data-photo-del]"); if (!t) return;
-  if (t.dataset.cnav) { view = t.dataset.cnav; document.querySelectorAll("#custNav [data-cnav]").forEach(b => b.classList.toggle("active", b.dataset.cnav === view)); render(); }
+  if (t.dataset.cnav) { view = t.dataset.cnav; document.querySelectorAll(".cust-nav [data-cnav]").forEach(b => b.classList.toggle("active", b.dataset.cnav === view)); render(); }
   else if (t.dataset.photo) pickPhoto(t.dataset.photo);
   else if (t.dataset.photoDel) removePhoto(t.dataset.photoDel);
 });
@@ -1233,7 +1297,7 @@ function personLoansCard(p) {
     ${pl.map(l => { const st = loanSt(l), c = loanCalc(l), b = loanBalance(l, st); return `
       <div class="rdcard"><div class="row" style="border:none;padding:0">
         <div class="info"><div class="link" data-loan="${l.id}">${esc(loanName(l))}</div>
-          <div class="muted">${isIO(l) ? "Interest-only · " : ""}${rupee(l.principal)} at ${l.rate_pct}%/month · ${l.closed_on ? "" : `next ${isIO(l) ? "interest" : "EMI"} ${rupee(b.nextAmt)} · `}${l.months} months · paid ${st.paidCount}/${st.total} · balance ${rupee(b.dueLeft)}${b.pendingPrincipal > 0 ? ` · <b style="color:var(--red)">pending principal ${rupee(b.pendingPrincipal)}</b>` : ""}</div></div>
+          <div class="muted">${isIO(l) ? "Interest-only · " : ""}${rupee(l.principal)} at ${l.rate_pct}%/month · ${l.closed_on ? "" : `next ${isIO(l) ? "interest" : "EMI"} ${rupee(b.nextAmt)} · `}${l.months} months · paid ${st.paidCount}/${st.total} · balance ${rupee(b.dueLeft)}${b.pendingPrincipal > 0 ? ` · <b style="color:var(--red)">pending principal ${rupee(b.pendingPrincipal)}</b>` : ""}</div>${loanProg(l, b)}</div>
         ${badge(st)}${lateBadge(st)}
         ${st.kind === "done" ? `<button class="small primary" data-close-loan="${l.id}">Close loan</button>` : st.kind === "princ" ? `<button class="small primary" data-prin-loan="${l.id}">Receive principal</button>` : st.kind !== "closed" ? `<button class="small" data-pay-loan="${l.id}">Mark paid</button>` : ""}
         <button class="small" data-loan="${l.id}">Open</button>
@@ -1255,6 +1319,7 @@ function customerLoansHtml(me) {
           : `<div>EMI</div><div>principal ${rupee(c.principalPart)} + ${l.rate_pct}% interest on outstanding · ${l.months} months (due on ${ord(l.due_day)})${l.closed_on ? "" : ` · next ${rupee(b.nextAmt)}`}</div>`}
         <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))}</div>
         <div>Paid</div><div>${st.paidCount} of ${st.total} months · ${rupee(st.paidAmt)}${st.intOnly.length && !isIO(l) ? ` (${st.intOnly.length} interest only)` : ""}</div>
+        <div style="grid-column:1/-1">${loanProg(l, b)}</div>
         ${b.repaid ? `<div>Principal repaid</div><div>${rupee(b.repaid)}</div>` : ""}
         ${!l.closed_on ? `<div>Principal outstanding</div><div>${rupee(b.principalOut)}${b.pendingPrincipal > 0 ? ` · <span style="color:var(--red)">pending now ${rupee(b.pendingPrincipal)}</span>` : ""}</div>` : ""}
         ${st.late.length ? `<div>Late payments</div><div style="color:#b9770e">${st.late.length}: ${st.late.map(i => fmtMonth(i.first)).join(", ")}</div>` : ""}
@@ -1347,6 +1412,7 @@ function renderLoan(id) {
         <div>Period</div><div>${fmtMonth(parseYmd(l.start_date))} – ${fmtMonth(loanEnd(l))}</div>
         <div>Total payable (plan)</div><div>${rupee(c.totalPayable)} (interest ${rupee(c.totalInterest)})</div>
         <div>Paid so far</div><div>${st.paidCount}/${st.total} months · ${rupee(st.paidAmt)}${st.intOnly.length && !isIO(l) ? ` (${st.intOnly.length} interest only)` : ""}</div>
+        <div style="grid-column:1/-1">${loanProg(l, b)}</div>
         ${b.repaid ? `<div>Principal repaid</div><div>${rupee(b.repaid)}</div>` : ""}
         ${b.pendingPrincipal > 0 ? `<div>Pending principal</div><div style="color:var(--red)"><b>${rupee(b.pendingPrincipal)}</b> (to collect now)</div>` : ""}
         ${l.closed_on ? `<div>Closed on</div><div>${fmtDate(parseYmd(l.closed_on))}${Number(l.settlement) ? ` · settlement ${rupee(l.settlement)}` : ""}${l.close_note ? " · " + esc(l.close_note) : ""}</div>`
@@ -1693,6 +1759,41 @@ function renderProfile() {
     </div>`;
 }
 
+/* ---------- Quick collect ---------- */
+function collectItems() {
+  const out = [], pById = new Map(persons.map(p => [p.id, p]));
+  for (const r of rds) { const st = statusOf(r); if (st.kind === "closed") continue;
+    out.push({ kind: "rd", id: r.id, p: pById.get(r.person_id), st, label: rdName(r), acc: r.account_no,
+      txt: st.kind === "done" ? "All paid – ready to close" : st.kind === "over" ? `${st.overdue.length} pending · ${rupee(st.overdue.length * r.monthly_amount)}` : `${rupee(r.monthly_amount)} due ${fmtDate(st.next.due)}` }); }
+  for (const l of loans) { if (l.closed_on) continue; const st = loanSt(l), b = loanBalance(l, st);
+    out.push({ kind: "loan", id: l.id, p: pById.get(l.person_id), st, label: loanName(l), acc: l.account_no,
+      txt: st.kind === "done" ? "All paid – ready to close" : st.kind === "princ" ? `Principal ${rupee(b.principalOut)} to return`
+        : st.kind === "over" ? `${st.overdue.length} pending · ${rupee(b.overdueAmt)}` : `${isIO(l) ? "Interest" : "EMI"} ${rupee(b.nextAmt)} due ${fmtDate(st.next.due)}` }); }
+  const order = { over: 0, princ: 1, due: 2, ok: 3, done: 4 };
+  return out.filter(x => x.p).sort((a, b) => order[a.st.kind] - order[b.st.kind] || a.p.name.localeCompare(b.p.name));
+}
+function drawCollect() {
+  const q = $("col_q").value.trim().toLowerCase();
+  const items = collectItems().filter(x => !q || x.p.name.toLowerCase().includes(q) || x.p.phone.includes(q) || String(x.acc || "").toLowerCase().includes(q));
+  $("col_list").innerHTML = items.slice(0, 60).map((x, i) => `
+    <div class="pick" tabindex="0" data-pick="${i}">${avatarHtml(x.p, 36)}
+      <div class="info" style="flex:1"><b>${esc(x.p.name)}</b> <span class="muted">· ${x.kind === "rd" ? "💰" : "💳"} ${esc(x.label)}</span>
+        <div class="muted">${x.txt}</div></div>${badge(x.st)}</div>`).join("") || `<div class="muted">Nothing found.</div>`;
+  $("col_list")._items = items; applyAvatars();
+}
+$("col_q").addEventListener("input", drawCollect);
+$("fab").addEventListener("click", () => { $("col_q").value = ""; drawCollect(); $("collectDlg").showModal(); setTimeout(() => $("col_q").focus(), 50); });
+$("col_list").addEventListener("click", (e) => {
+  const el = e.target.closest("[data-pick]"); if (!el) return;
+  const x = $("col_list")._items[Number(el.dataset.pick)]; $("collectDlg").close();
+  if (x.kind === "rd") x.st.kind === "done" ? openCloseDlg(x.id) : openPayDlg(x.id, null, "rd");
+  else x.st.kind === "done" ? openLoanCloseDlg(x.id) : x.st.kind === "princ" ? openPrinDlg(x.id) : openPayDlg(x.id, null, "loan");
+});
+$("col_list").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.click(); });
+
+/* ---------- Install as app ---------- */
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
 /* ---------- Auto logout when idle (15 min) ---------- */
 const IDLE_LIMIT_MS = 15 * 60 * 1000, IDLE_WARN_MS = 60 * 1000;
 const storedActive = () => { try { return Number(localStorage.getItem("rdLastActive") || 0); } catch { return 0; } };
@@ -1738,11 +1839,15 @@ async function onSession(session) {
   $("login").classList.toggle("hidden", li);
   $("topbar").classList.toggle("hidden", !li);
   $("view").classList.toggle("hidden", !li);
-  if (!li) { role = null; persons = rds = payments = loans = loanPays = prinPays = []; $("view").innerHTML = ""; return; }
+  if (!li) { $("tabbar").classList.add("hidden"); $("fab").classList.add("hidden"); role = null; persons = rds = payments = loans = loanPays = prinPays = []; $("view").innerHTML = ""; return; }
   const { data } = await sb.from("admins").select("user_id").eq("user_id", session.user.id).maybeSingle();
   role = data ? "admin" : "customer";
   $("adminNav").classList.toggle("hidden", role !== "admin");
   $("custNav").classList.toggle("hidden", role !== "customer");
+  $("tabbar").classList.toggle("hidden", !role);
+  $("tabAdmin").classList.toggle("hidden", role !== "admin");
+  $("tabCust").classList.toggle("hidden", role !== "customer");
+  $("fab").classList.toggle("hidden", role !== "admin");
   photoUrls = new Map(); lastViewKey = "";
   $("appTitle").textContent = role === "admin" ? "RD & Loan Tracker" : "My Account";
   view = "dashboard";

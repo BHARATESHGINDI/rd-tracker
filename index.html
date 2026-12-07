@@ -102,6 +102,26 @@
   #login { border-top:5px solid #8b5cf6; box-shadow:0 10px 40px rgba(124,58,237,.18); }
   #login h2::before { content:"🔐 "; }
   .okmsg { background:linear-gradient(90deg,#dcfce7,#ecfdf5); }
+  /* ---------- animations ---------- */
+  @keyframes viewIn { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+  @keyframes pop { from { opacity:0; transform:translateY(10px) scale(.96); } to { opacity:1; transform:none; } }
+  @keyframes fadeBg { from { opacity:0; } to { opacity:1; } }
+  #view.anim > * { animation:viewIn .38s cubic-bezier(.2,.7,.3,1) both; }
+  #view.anim > *:nth-child(2) { animation-delay:.05s; } #view.anim > *:nth-child(3) { animation-delay:.10s; }
+  #view.anim > *:nth-child(4) { animation-delay:.15s; } #view.anim > *:nth-child(5) { animation-delay:.20s; }
+  #view.anim > *:nth-child(n+6) { animation-delay:.25s; }
+  dialog[open] { animation:pop .25s ease-out; } dialog[open]::backdrop { animation:fadeBg .25s ease-out; }
+  #login:not(.hidden) { animation:pop .4s ease-out; }
+  button, .btn { transition:transform .1s, filter .15s, background .15s; } button:active, .btn:active { transform:scale(.96); }
+  .stat, .rdcard { transition:transform .15s, box-shadow .15s; } .stat:hover, .rdcard:hover { transform:translateY(-2px); box-shadow:0 8px 22px rgba(99,102,241,.18); }
+  .hidden-tbl { animation:none; }
+  [id^="t_"]:not(.hidden), [id^="lt_"]:not(.hidden), [id^="rep"]:not(.hidden), [id^="lrep"]:not(.hidden) { animation:viewIn .3s ease-out; }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important; } }
+  /* ---------- avatars ---------- */
+  .avatar { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; font-weight:700; color:#fff;
+    background:linear-gradient(135deg,#6366f1,#db2777); background-size:cover; background-position:center; vertical-align:middle;
+    box-shadow:0 2px 8px rgba(99,102,241,.3); border:2px solid #fff; overflow:hidden; }
+  .avatar.has-photo { color:transparent; }
   #idleWarn { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#1e1b4b; color:#fff; padding:12px 16px;
     border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.3); z-index:50; display:flex; gap:12px; align-items:center; font-size:14px; }
   .rdcard { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; }
@@ -120,7 +140,12 @@
     <button data-nav="persons">Customers</button>
     <button data-nav="export">Export</button>
   </nav>
+  <nav id="custNav" class="hidden">
+    <button data-cnav="home" class="active">My RDs &amp; Loans</button>
+    <button data-cnav="profile">My Profile</button>
+  </nav>
   <nav><button id="logoutBtn">Logout</button></nav>
+  <input type="file" id="photoInput" accept="image/*" class="hidden">
 </header>
 
 <div id="idleWarn" class="hidden">⏰ You will be logged out in <b id="idleSecs">60</b>s because of no activity.
@@ -455,6 +480,7 @@ async function loadData() {
   for (const l of loans) { if (!loansByPerson.has(l.person_id)) loansByPerson.set(l.person_id, []); loansByPerson.get(l.person_id).push(l); }
   prinByLoan = new Map();
   for (const x of prinPays) { if (!prinByLoan.has(x.loan_id)) prinByLoan.set(x.loan_id, []); prinByLoan.get(x.loan_id).push(x); }
+  if (!photoUrls.size) setTimeout(loadPhotos, 0);
   render();
 }
 
@@ -468,8 +494,10 @@ function go(v, opts = {}) {
     b.dataset.nav === v || ((v === "person" || v === "rd") && b.dataset.nav === "persons") || (v === "loan" && b.dataset.nav === "loans")));
   render();
 }
+let lastViewKey = "";
 function render() {
-  if (role === "customer") renderCustomerHome();
+  const key = [role, view, curPerson, curRd, curLoan].join("|");
+  if (role === "customer") (view === "profile" ? renderProfile() : renderCustomerHome());
   else if (view === "dashboard") renderDashboard();
   else if (view === "persons") renderPersons();
   else if (view === "person") renderPerson(curPerson);
@@ -477,7 +505,12 @@ function render() {
   else if (view === "loans") renderLoanDashboard();
   else if (view === "loan") renderLoan(curLoan);
   else if (view === "export") renderExport();
-  window.scrollTo(0, 0);
+  if (key !== lastViewKey) {            // animate only when switching pages, not on data refresh
+    lastViewKey = key;
+    const v = $("view"); v.classList.remove("anim"); void v.offsetWidth; v.classList.add("anim");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  applyAvatars();
 }
 
 function instalmentTable(r, st, adminMode) {
@@ -513,8 +546,9 @@ function renderCustomerHome() {
   const sts = list.map(r => ({ r, st: statusOf(r) }));
   const totalPaid = sts.reduce((s, x) => s + x.st.paidAmt, 0);
   $("view").innerHTML = `
-    <div class="card"><h2 style="margin:0">Hello, ${esc(me.name)}</h2>
+    <div class="card"><div class="row" style="border:none;padding:0">${avatarHtml(me, 52)}<div class="info"><h2 style="margin:0">Hello, ${esc(me.name)} 👋</h2>
       <div class="muted">${list.length} RD${list.length !== 1 ? "s" : ""} · Total paid ${rupee(totalPaid)}</div></div>
+      <button class="small" data-cnav="profile">My Profile</button></div></div>
     ${sts.map(({ r, st }) => `
       <div class="card">
         <div class="row" style="border:none;padding-top:0">
@@ -673,7 +707,7 @@ function renderPersons() {
       const matched = rdFilter ? prds.filter(rdMatch) : prds;
       if (rdFilter && !matched.length) continue;
       rdCount += matched.length; rdTotal += matched.reduce((s, r) => s + Number(r.monthly_amount), 0);
-      rows.push(`<div class="row"><div class="info">
+      rows.push(`<div class="row">${avatarHtml(p, 38)}<div class="info">
           <div class="link" data-person="${p.id}">${esc(p.name)}</div>
           <div class="muted">📱 ${esc(p.phone)} · ${prds.length} RD${prds.length !== 1 ? "s" : ""}${(loansByPerson.get(p.id) || []).length ? ` · ${(loansByPerson.get(p.id) || []).length} loan(s)` : ""} · ${p.user_id ? "🔑 Login active" : "No login"}</div>
           ${rdFilter ? matched.map(r => `<div class="rdline"><b class="link" data-rd="${r.id}">RD ${r.rd_no}</b> <span class="muted">${r.account_no ? "A/c " + esc(r.account_no) + " · " : ""}${rupee(r.monthly_amount)}/month · from ${fmtMonth(parseYmd(r.start_date))}</span> ${badge(statusOf(r))}</div>`).join("") : ""}
@@ -696,11 +730,13 @@ function renderPerson(id) {
   $("view").innerHTML = `
     <div class="toolbar"><button data-nav="persons">← Customers</button></div>
     <div class="card">
+      <div class="row" style="border:none;padding:0">${avatarHtml(p, 64)}<div class="info">
       <h2 style="margin:0">${esc(p.name)}</h2>
-      <div class="muted">📱 ${esc(p.phone)}${p.notes ? " · 📝 " + esc(p.notes) : ""}</div>
+      <div class="muted">📱 ${esc(p.phone)}${p.notes ? " · 📝 " + esc(p.notes) : ""}</div></div></div>
       <div class="actions left">
         ${items.length ? `<a class="btn wa" target="_blank" rel="noopener" href="${waLinkText(p.phone, reminderText(p, items))}">Send WhatsApp reminder</a>` : ""}
         <button data-edit-person="${p.id}">Edit</button>
+        <button data-photo="${p.id}">📷 ${photoUrls.get(p.id) ? "Change photo" : "Add photo"}</button>
         <button class="danger" data-del-person="${p.id}">Delete customer</button>
       </div>
     </div>
@@ -1000,6 +1036,12 @@ $("loginSetForm").addEventListener("submit", async (e) => {
 document.querySelectorAll("dialog [data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
 
 /* ---------- Clicks ---------- */
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-cnav],[data-photo],[data-photo-del]"); if (!t) return;
+  if (t.dataset.cnav) { view = t.dataset.cnav; document.querySelectorAll("#custNav [data-cnav]").forEach(b => b.classList.toggle("active", b.dataset.cnav === view)); render(); }
+  else if (t.dataset.photo) pickPhoto(t.dataset.photo);
+  else if (t.dataset.photoDel) removePhoto(t.dataset.photoDel);
+});
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-adv],[data-adv-del],[data-close-rd],[data-reopen-rd],[data-nav],[data-person],[data-rd],[data-pay],[data-add-person],[data-edit-person],[data-del-person],[data-add-rd],[data-edit-rd],[data-del-rd],[data-undo],[data-login],[data-login-remove],[data-toggle]");
   if (!t) return;
@@ -1551,6 +1593,106 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+/* ---------- Profile photos (Supabase Storage, private bucket "avatars/<person_id>/avatar.jpg") ---------- */
+let photoUrls = new Map();   // person_id -> signed URL
+const photoPath = (pid) => `${pid}/avatar.jpg`;
+const initials = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+function avatarHtml(p, size = 40) {
+  return `<span class="avatar" data-avatar="${p.id}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px">${esc(initials(p.name))}</span>`;
+}
+function applyAvatars() {
+  document.querySelectorAll("[data-avatar]").forEach(el => {
+    const u = photoUrls.get(el.dataset.avatar);
+    el.style.backgroundImage = u ? `url("${u}")` : ""; el.classList.toggle("has-photo", !!u);
+  });
+}
+async function loadPhotos() {
+  try {
+    let ids;
+    if (role === "admin") {
+      const { data } = await sb.storage.from("avatars").list("", { limit: 1000 });
+      ids = (data || []).map(f => f.name).filter(n => persons.some(p => p.id === n));
+    } else ids = persons.map(p => p.id);
+    if (!ids.length) return;
+    const { data } = await sb.storage.from("avatars").createSignedUrls(ids.map(photoPath), 3600);
+    (data || []).forEach((r, i) => { if (r.signedUrl && !r.error) photoUrls.set(ids[i], r.signedUrl); });
+    applyAvatars();
+    if (view === "profile" || view === "person") render();
+  } catch (e) { console.warn("photos", e); }
+}
+// resize to max 400px JPEG before upload (keeps files small)
+function resizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 400, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("Could not read image")), "image/jpeg", 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Please choose a photo (JPG or PNG).")); };
+    img.src = url;
+  });
+}
+let photoFor = null;
+function pickPhoto(pid) { photoFor = pid; $("photoInput").value = ""; $("photoInput").click(); }
+$("photoInput").addEventListener("change", async () => {
+  const f = $("photoInput").files[0]; if (!f || !photoFor) return;
+  const pid = photoFor; showToast("Uploading photo…");
+  try {
+    const blob = await resizeImage(f);
+    const { error } = await sb.storage.from("avatars").upload(photoPath(pid), blob, { upsert: true, contentType: "image/jpeg", cacheControl: "60" });
+    if (error) throw error;
+    const { data } = await sb.storage.from("avatars").createSignedUrl(photoPath(pid), 3600);
+    if (data?.signedUrl) photoUrls.set(pid, data.signedUrl + "&t=" + Date.now());
+    render(); showToast("Photo updated ✓");
+  } catch (e) { showToast("Photo upload failed: " + (e.message || e), true); }
+});
+async function removePhoto(pid) {
+  if (!confirm("Remove profile photo?")) return;
+  const { error } = await sb.storage.from("avatars").remove([photoPath(pid)]);
+  if (error) return showToast(error.message, true);
+  photoUrls.delete(pid); render(); showToast("Photo removed");
+}
+function showToast(msg, bad) {
+  let t = $("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t);
+    t.style.cssText = "position:fixed;left:50%;top:76px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;color:#fff;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:14px;animation:pop .25s ease-out"; }
+  t.textContent = msg; t.style.background = bad ? "#dc2626" : "linear-gradient(90deg,#4f46e5,#9333ea)"; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 3000);
+}
+
+/* ===== Customer: My Profile (view only + own photo) ===== */
+function renderProfile() {
+  const me = persons[0];
+  if (!me) { $("view").innerHTML = `<div class="card">No profile found for your login. Please contact your agent.</div>`; return; }
+  const myRds = rdsByPerson.get(me.id) || [], myLoans = loansByPerson.get(me.id) || [];
+  const rdPaid = myRds.reduce((s2, r) => s2 + statusOf(r).paidAmt, 0);
+  const loanBal = myLoans.reduce((s2, l) => s2 + loanBalance(l).dueLeft, 0);
+  const hasPhoto = photoUrls.has(me.id);
+  $("view").innerHTML = `
+    <div class="card" style="text-align:center">
+      <div style="margin:6px 0 10px">${avatarHtml(me, 120)}</div>
+      <h2 style="margin:0">${esc(me.name)}</h2>
+      <div class="muted">Customer since ${fmtDate(new Date(me.created_at))}</div>
+      <div class="actions" style="justify-content:center">
+        <button class="primary" data-photo="${me.id}">📷 ${hasPhoto ? "Change photo" : "Add profile photo"}</button>
+        ${hasPhoto ? `<button data-photo-del="${me.id}">Remove photo</button>` : ""}
+      </div>
+      <div class="muted" style="margin-top:6px">Your photo is private – only you and your agent can see it.</div>
+    </div>
+    <div class="card"><h2>My details</h2>
+      <div class="kv">
+        <div>Full name</div><div>${esc(me.name)}</div>
+        <div>Mobile number</div><div>${esc(me.phone)}</div>
+        <div>Login ID</div><div>${esc(me.phone)}</div>
+        <div>RDs</div><div>${myRds.length} (${myRds.filter(r => !r.closed_on).length} active) · total paid ${rupee(rdPaid)}</div>
+        <div>Loans</div><div>${myLoans.length} (${myLoans.filter(l => !l.closed_on).length} active)${myLoans.length ? ` · balance to pay ${rupee(loanBal)}` : ""}</div>
+      </div>
+      <div class="muted" style="margin-top:10px">ℹ️ To change your name, mobile number or password, please contact your agent.</div>
+    </div>`;
+}
+
 /* ---------- Auto logout when idle (15 min) ---------- */
 const IDLE_LIMIT_MS = 15 * 60 * 1000, IDLE_WARN_MS = 60 * 1000;
 const storedActive = () => { try { return Number(localStorage.getItem("rdLastActive") || 0); } catch { return 0; } };
@@ -1600,6 +1742,8 @@ async function onSession(session) {
   const { data } = await sb.from("admins").select("user_id").eq("user_id", session.user.id).maybeSingle();
   role = data ? "admin" : "customer";
   $("adminNav").classList.toggle("hidden", role !== "admin");
+  $("custNav").classList.toggle("hidden", role !== "customer");
+  photoUrls = new Map(); lastViewKey = "";
   $("appTitle").textContent = role === "admin" ? "RD & Loan Tracker" : "My Account";
   view = "dashboard";
   go(role === "admin" ? "dashboard" : "home");

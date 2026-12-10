@@ -354,9 +354,10 @@
     <div id="p_typeBox" class="hidden"><label>Payment type</label><select id="p_type"></select></div>
     <div class="grid2">
       <div><label id="p_amtLbl">Amount (₹)</label><input id="p_amt" type="number" min="0" step="0.01" required></div>
-      <div><label>Paid on</label><input id="p_date" type="date" required></div>
+      <div><label id="p_dateLbl">Paid on</label><input id="p_date" type="date" required></div>
     </div>
     <div id="p_late" class="err"></div>
+    <div id="p_futureNote" class="muted" style="margin-top:6px"></div>
     <div id="p_multi" class="okmsg" style="margin-top:8px;white-space:pre-line"></div>
     <label>Note</label><input id="p_note" placeholder="optional">
     <div id="payErr" class="err"></div>
@@ -1320,6 +1321,8 @@ function fillPayCount(sel) {
     return `<option value="${c}">${c === 1 ? "1 month" : c === n && n > 2 ? `All ${c} remaining (till ${fmtMonth(last.first)})` : `${c} months (till ${fmtMonth(last.first)})`}</option>`; }).join("");
   $("p_count").value = String(Math.min(sel, n));
 }
+// future months are saved as paid on their own due date; months already due use the "Paid on" date
+function paidOnFor(i) { const d = $("p_date").value; return d && ymd(i.due) > d ? ymd(i.due) : d; }
 function payAmountFor(i) {   // amount for one month in a multi-month payment
   const r = payObj();
   if (payKind !== "loan") return Number($("p_amt").value || 0);
@@ -1328,6 +1331,9 @@ function payAmountFor(i) {   // amount for one month in a multi-month payment
 }
 function updMulti() {
   const ms = payMonths(), multi = ms.length > 1;
+  const future = ms.filter(i => ymd(i.due) > $("p_date").value);
+  $("p_dateLbl").textContent = future.length === ms.length ? "Paid on (not used – future months)" : future.length ? "Paid on (for months already due)" : "Paid on";
+  $("p_futureNote").textContent = future.length ? `📅 ${future.length === 1 && !multi ? `${fmtMonth(future[0].first)} will be saved as paid on its due date, ${fmtDate(future[0].due)}.` : `${future.length} future month${future.length > 1 ? "s" : ""} will be saved as paid on ${future.length > 1 ? "their own due dates" : "its due date"} (${future.slice(0, 3).map(i => fmtDate(i.due)).join(", ")}${future.length > 3 ? "…" : ""}).`}` : "";
   $("p_amtLbl").textContent = multi ? (payKind === "loan" ? "Amount (first month)" : "Amount per month (₹)") : "Amount (₹)";
   $("p_amt").readOnly = multi && payKind === "loan";
   if (!multi) { $("p_multi").textContent = ""; return; }
@@ -1337,6 +1343,7 @@ function updMulti() {
     (payKind === "loan" ? `\nNote: paying future EMIs includes their interest. To repay a loan early with less interest, use “Receive principal” or “Close early” instead.` : "");
 }
 $("p_count").addEventListener("change", () => { updMulti(); updLate(); });
+$("p_date").addEventListener("change", updMulti);
 $("p_amt").addEventListener("input", updMulti);
 $("p_type").addEventListener("change", () => { const o = $("p_type").selectedOptions[0]; if (o?.dataset.amt) $("p_amt").value = o.dataset.amt; updMulti(); });
 function fillLoanPayTypes(l, sel) {
@@ -1352,7 +1359,7 @@ $("payForm").addEventListener("submit", async (e) => {
   if (ms.length > 1 && !confirm(`Mark ${ms.length} months as paid?\n${ms.map(i => fmtMonth(i.first)).join(", ")}`)) return;
   const recs = ms.map((i, k) => {
     const rec = { [isLoan ? "loan_id" : "rd_id"]: $("p_rid").value, month: i.month, amount: k === 0 && !(isLoan && ms.length > 1) ? Number($("p_amt").value) : r2(payAmountFor(i)),
-      paid_on: $("p_date").value, note: ($("p_note").value.trim() || (ms.length > 1 ? `paid together (${ms.length} months)` : "")) || null };
+      paid_on: paidOnFor(i), note: ($("p_note").value.trim() || (ms.length > 1 ? `paid together (${ms.length} months)` : "")) || null };
     if (isLoan) rec.kind = isIO(payObj()) ? "interest" : ($("p_type").value || "emi");
     return rec;
   });
@@ -1373,7 +1380,7 @@ function multiReceiptText(p, r, list, isLoan) {
   const ms = list.slice().sort((a, b) => a.month.localeCompare(b.month)), total = ms.reduce((s2, x) => s2 + Number(x.amount), 0);
   const st = isLoan ? loanSt(r) : statusOf(r), name = isLoan ? loanName(r) : rdName(r);
   const monthsTxt = ms.length <= 4 ? ms.map(x => fmtMonth(parseYmd(x.month))).join(", ") : `${fmtMonth(parseYmd(ms[0].month))} – ${fmtMonth(parseYmd(ms[ms.length - 1].month))}`;
-  return `Dear ${p.name}, payment received for your ${name}.\nMonths: ${monthsTxt} (${ms.length} months)\nTotal amount: ${rupee(total)}\nPaid on: ${fmtDate(parseYmd(ms[0].paid_on))}` +
+  return `Dear ${p.name}, payment received for your ${name}.\nMonths: ${monthsTxt} (${ms.length} months)\nTotal amount: ${rupee(total)}\nReceived on: ${fmtDate(todayDate())}` +
     `\nPaid so far: ${st.paidCount} of ${st.total} months${st.kind === "adv" ? " – all paid in advance" : ""}\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
 }
 function receiptText(p, r, pm) {

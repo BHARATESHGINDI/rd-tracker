@@ -341,13 +341,17 @@
     <h2>Record payment</h2>
     <div id="payWho" class="muted"></div>
     <input type="hidden" id="p_rid">
-    <label>Instalment month</label><select id="p_month"></select>
+    <div class="grid2">
+      <div><label>Starting month</label><select id="p_month"></select></div>
+      <div><label>How many months</label><select id="p_count"></select></div>
+    </div>
     <div id="p_typeBox" class="hidden"><label>Payment type</label><select id="p_type"></select></div>
     <div class="grid2">
-      <div><label>Amount (₹)</label><input id="p_amt" type="number" min="0" step="0.01" required></div>
+      <div><label id="p_amtLbl">Amount (₹)</label><input id="p_amt" type="number" min="0" step="0.01" required></div>
       <div><label>Paid on</label><input id="p_date" type="date" required></div>
     </div>
     <div id="p_late" class="err"></div>
+    <div id="p_multi" class="okmsg" style="margin-top:8px;white-space:pre-line"></div>
     <label>Note</label><input id="p_note" placeholder="optional">
     <div id="payErr" class="err"></div>
     <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save payment</button></div>
@@ -558,7 +562,7 @@ const loginEmail = (phone) => `${cleanPhone(phone)}@${LOGIN_DOMAIN}`;
 /* ---------- Language (English / ಕನ್ನಡ) – customer screens ---------- */
 let lang = (() => { try { return localStorage.getItem("rdLang") || "en"; } catch { return "en"; } })();
 const KN = {
-  "Hello": "ನಮಸ್ಕಾರ", "My RDs & Loans": "ನನ್ನ RD ಮತ್ತು ಸಾಲಗಳು", "My Profile": "ನನ್ನ ಪ್ರೊಫೈಲ್", "Logout": "ಲಾಗ್ ಔಟ್",
+  "Hello": "ನಮಸ್ಕಾರ", "Paid in advance ✓": "ಮುಂಗಡವಾಗಿ ಪಾವತಿಸಲಾಗಿದೆ ✓", "My RDs & Loans": "ನನ್ನ RD ಮತ್ತು ಸಾಲಗಳು", "My Profile": "ನನ್ನ ಪ್ರೊಫೈಲ್", "Logout": "ಲಾಗ್ ಔಟ್",
   "My Account": "ನನ್ನ ಖಾತೆ", "Login": "ಲಾಗಿನ್", "Password": "ಪಾಸ್‌ವರ್ಡ್",
   "Mobile number (customers) or email (admin)": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಗ್ರಾಹಕರು) ಅಥವಾ ಇಮೇಲ್ (ಆಡಳಿತ)",
   "Wrong mobile number / email or password.": "ತಪ್ಪು ಮೊಬೈಲ್ ಸಂಖ್ಯೆ / ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್.",
@@ -620,7 +624,7 @@ const ordL = (n) => (lang === "kn" && role !== "admin") ? String(n) : ord(n);
 function setLang(l) { lang = l; try { localStorage.setItem("rdLang", l); } catch {} applyStaticLang(); if (role) { lastViewKey = ""; render(); } }
 
 /* ---------- UI helpers ---------- */
-const STRIPE = { over: "#ef4444", princ: "#ef4444", due: "#f59e0b", ok: "#22c55e", done: "#6366f1", closed: "#94a3b8" };
+const STRIPE = { over: "#ef4444", princ: "#ef4444", due: "#f59e0b", ok: "#22c55e", adv: "#10b981", done: "#6366f1", closed: "#94a3b8" };
 const stripe = (kind) => kind ? `border-left:5px solid ${STRIPE[kind] || "#cbd5e1"};` : "";
 function emptyState(icon, text, btn = "") {
   return `<div class="card empty"><div class="ico">${icon}</div><div>${text}</div>${btn ? `<div class="actions" style="justify-content:center">${btn}</div>` : ""}</div>`;
@@ -664,7 +668,7 @@ function rdCharts() {
   const ms = last6(), sumBy = (arr, dateKey, amt) => ms.map(m => arr.filter(x => x[dateKey] && x[dateKey].startsWith(m.key)).reduce((s2, x) => s2 + Number(amt(x) || 0), 0));
   const inV = sumBy(payments, "paid_on", x => x.amount);
   const outV = ms.map((m, i) => sumBy(rds, "closed_on", r => r.payout)[i] + sumBy(rds, "advance_on", r => r.advance_amount)[i]);
-  const cnt = { over: 0, due: 0, ok: 0, done: 0, closed: 0 }; rds.forEach(r => { cnt[statusOf(r).kind]++; });
+  const cnt = { over: 0, due: 0, ok: 0, adv: 0, done: 0, closed: 0 }; rds.forEach(r => { cnt[statusOf(r).kind]++; }); cnt.ok += cnt.adv;
   return `<div class="card charts">${barChart(ms.map(m => m.label), [{ name: "Collected", color: "#22c55e", values: inV }, { name: "Paid out + advances", color: "#a855f7", values: outV }], "Last 6 months")}
     ${donut([{ label: "Overdue", value: cnt.over, color: "#ef4444" }, { label: "Due this month", value: cnt.due, color: "#f59e0b" }, { label: "Up to date", value: cnt.ok, color: "#22c55e" },
       { label: "Ready to close", value: cnt.done, color: "#6366f1" }, { label: "Closed", value: cnt.closed, color: "#94a3b8" }], "RDs by status")}</div>`;
@@ -697,7 +701,12 @@ function statusOf(r, payMap = payByRd) {
   const late = inst.filter(i => paid.has(i.month) && parseYmd(paid.get(i.month).paid_on) > i.due);
   const base = { inst, paid, paidCount: inst.length - unpaid.length, total: inst.length, paidAmt, unpaid, overdue: [], late };
   if (r.closed_on) return { ...base, kind: "closed" };
-  if (!unpaid.length) return { ...base, kind: "done" };
+  if (!unpaid.length) {
+    // RD with every month paid before its last month arrives -> "paid in advance" until maturity
+    const last = inst[inst.length - 1];
+    if (payMap === payByRd && today < last.first) return { ...base, kind: "adv" };
+    return { ...base, kind: "done" };
+  }
   const overdue = unpaid.filter(i => i.due < today);
   const next = unpaid[0];
   const daysLeft = Math.round((next.due - today) / DAY);
@@ -705,7 +714,7 @@ function statusOf(r, payMap = payByRd) {
   const kind = overdue.length ? "over" : today >= remindFrom ? "due" : "ok";
   return { ...base, kind, next, overdue, daysLeft };
 }
-const RANK = { over: 3, princ: 2.5, due: 2, ok: 1, done: 0.5, closed: 0 };
+const RANK = { over: 3, princ: 2.5, due: 2, ok: 1, adv: 0.8, done: 0.5, closed: 0 };
 function worst(sts) { return sts.reduce((w, s) => (!w || RANK[s.kind] > RANK[w.kind]) ? s : w, null); }
 const lateBadge = (st) => st && st.late && st.late.length ? ` <span class="badge b-late">${t("Late {n}×", { n: st.late.length })}</span>` : "";
 function badge(st) {
@@ -713,6 +722,7 @@ function badge(st) {
   if (st.kind === "closed") return `<span class="badge b-grey">${t("Closed")}</span>`;
   if (st.kind === "princ") return `<span class="badge b-over">${t("Principal pending")}</span>`;
   if (st.kind === "done") return `<span class="badge b-done">${t("Ready to close")}</span>`;
+  if (st.kind === "adv") return `<span class="badge b-ok">${t("Paid in advance ✓")}</span>`;
   if (st.kind === "over") return `<span class="badge b-over">${t("Overdue {n} month(s)", { n: st.overdue.length })}</span>`;
   if (st.kind === "due") return `<span class="badge b-due">${st.daysLeft === 0 ? t("Due today") : t("Due {d}", { d: `${st.next.due.getDate()} ${MONTHS[st.next.due.getMonth()]}` })}</span>`;
   return `<span class="badge b-ok">${t("Up to date")}</span>`;
@@ -724,7 +734,7 @@ function progBar(pct, left, right, green) {
   pct = Math.max(0, Math.min(100, pct));
   return `<div class="prog"><div class="bar"><div class="fill${green ? " green" : ""}" style="width:${pct.toFixed(1)}%"></div></div><div class="cap"><span>${left}</span><span>${right}</span></div></div>`;
 }
-const rdProg = (r, st) => progBar(st.paidCount / st.total * 100, t("{n} of {t} months paid · {a} saved", { n: st.paidCount, t: st.total, a: rupee(st.paidAmt) }), `${Math.round(st.paidCount / st.total * 100)}%`, !!r.closed_on || st.kind === "done");
+const rdProg = (r, st) => progBar(st.paidCount / st.total * 100, t("{n} of {t} months paid · {a} saved", { n: st.paidCount, t: st.total, a: rupee(st.paidAmt) }), `${Math.round(st.paidCount / st.total * 100)}%`, !!r.closed_on || st.kind === "done" || st.kind === "adv");
 const loanProg = (l, b) => { const pct = l.closed_on ? 100 : (Number(l.principal) - b.principalOut) / Number(l.principal) * 100;
   return progBar(pct, t("{a} of {b} principal repaid", { a: rupee(l.closed_on ? l.principal : Number(l.principal) - b.principalOut), b: rupee(l.principal) }), `${Math.round(pct)}%`, true); };
 const rdName = (r) => `RD ${r.rd_no}${r.account_no ? " (A/c " + r.account_no + ")" : ""}`;
@@ -905,6 +915,7 @@ function renderCustomerHome() {
 function rdLine(r, st, withPay = true) {
   const txt = st.kind === "over" ? `${st.overdue.length} pending since ${fmtDate(st.overdue[0].due)} · ${rupee(st.overdue.length * r.monthly_amount)}`
     : st.kind === "closed" ? `Closed ${fmtDate(parseYmd(r.closed_on))} · paid out ${rupee(r.payout)}`
+    : st.kind === "adv" ? `All ${st.total} months paid in advance · matures ${fmtMonth(maturity(r))}`
     : st.kind === "done" ? `All paid · payout ${rupee(st.paidAmt + Number(r.monthly_amount) - Number(r.advance_amount || 0))}` : `${rupee(r.monthly_amount)} due ${fmtDate(st.next.due)}`;
   const btn = st.kind === "done" ? `<button class="small primary" data-close-rd="${r.id}">Close RD</button>`
     : (st.kind === "over" || st.kind === "due" || st.kind === "ok") ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : "";
@@ -1018,7 +1029,7 @@ function renderPersons() {
         <div><label style="margin-top:0">Start month</label><select id="f_start">${opt("", "All months", filt.start)}${months.map(m => opt(m, fmtMonth(parseYmd(m + "-01")), filt.start)).join("")}</select></div>
         <div><label style="margin-top:0">Monthly amount</label><select id="f_amt">${opt("", "All amounts", filt.amt)}${amts.map(a => opt(a, rupee(a), filt.amt)).join("")}</select></div>
         <div><label style="margin-top:0">Rating</label><select id="f_rating">${opt("", "All ratings", filt.rating)}${["Excellent", "Good", "Watch", "Risky", "New"].map(r => opt(r, r, filt.rating)).join("")}</select></div>
-        <div><label style="margin-top:0">Status</label><select id="f_status">${opt("", "All", filt.status)}${opt("over", "Overdue", filt.status)}${opt("due", "Due this month", filt.status)}${opt("late", "Has late payments", filt.status)}${opt("ok", "Up to date", filt.status)}${opt("done", "Ready to close", filt.status)}${opt("closed", "Closed", filt.status)}</select></div>
+        <div><label style="margin-top:0">Status</label><select id="f_status">${opt("", "All", filt.status)}${opt("over", "Overdue", filt.status)}${opt("due", "Due this month", filt.status)}${opt("late", "Has late payments", filt.status)}${opt("ok", "Up to date", filt.status)}${opt("adv", "Paid in advance", filt.status)}${opt("done", "Ready to close", filt.status)}${opt("closed", "Closed", filt.status)}</select></div>
       </div>
       <div class="actions left" style="margin-top:10px"><span id="f_count" class="muted" style="align-self:center;flex:1"></span><button class="small" id="f_clear">Clear filters</button></div>
     </div>
@@ -1092,7 +1103,7 @@ function renderPerson(id) {
             ${advTag(r)}<div class="muted">${rupee(r.monthly_amount)}/month · day ${r.due_day} · ${fmtMonth(parseYmd(r.start_date))} – ${fmtMonth(maturity(r))} · paid ${st.paidCount}/${st.total} (${rupee(st.paidAmt)})</div>${rdProg(r, st)}</div>
           ${badge(st)}${lateBadge(st)}
           ${st.kind === "done" ? `<button class="small primary" data-close-rd="${r.id}">Close RD</button>`
-            : st.kind !== "closed" ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}
+            : !["closed", "adv"].includes(st.kind) ? `<button class="small" data-pay="${r.id}">Mark paid</button>` : ""}
           <button class="small" data-rd="${r.id}">Open</button>
         </div></div>`; }).join("") || `<div class="muted">No RDs yet. Click “+ Add RD”.</div>`}
     </div>
@@ -1157,7 +1168,7 @@ function renderExport() {
     for (const r of rds) {
       const p = pById.get(r.person_id), st = statusOf(r);
       rows.push([p.name, p.phone, "RD " + r.rd_no, r.account_no || "", r.monthly_amount, r.due_day, r.start_date.slice(0, 7), r.total_months,
-        st.paidCount, st.late.length, st.overdue.length, st.paidAmt, {done:"Ready to close",closed:"Closed",over:"Overdue",due:"Due this month",ok:"Up to date"}[st.kind],
+        st.paidCount, st.late.length, st.overdue.length, st.paidAmt, {done:"Ready to close",closed:"Closed",over:"Overdue",due:"Due this month",ok:"Up to date",adv:"Paid in advance"}[st.kind],
         st.next && !r.closed_on ? ymd(st.next.due) : "", r.advance_amount ?? "", r.advance_on || "", r.closed_on || "", r.principal ?? "", r.bonus ?? "", r.payout ?? "", p.user_id ? "Yes" : "No"]);
     }
     downloadCsv(rows, `rd-summary-${ymd(todayDate())}.csv`);
@@ -1235,19 +1246,21 @@ function openPayDlg(rid, month, kind = "rd") {
   payKind = kind;
   const r = kind === "loan" ? loans.find(x => x.id === rid) : rds.find(x => x.id === rid);
   const p = persons.find(x => x.id === r.person_id), st = kind === "loan" ? loanSt(r) : statusOf(r);
-  if (st.kind === "done" || st.kind === "closed") return;
-  const today = todayDate(), choices = st.unpaid.filter(i => i.due - today <= 31 * DAY);
-  if (!choices.length) { alert("No instalment due yet."); return; }
+  if (st.kind === "closed") return;
+  const today = todayDate(), choices = st.unpaid;    // any unpaid month, including future months (advance)
+  if (!choices.length) { showToast("All months are already paid ✓"); return; }
   $("payWho").textContent = `${p.name} · ${kind === "loan" ? loanName(r) : rdName(r)}`;
   $("p_rid").value = rid;
   $("p_month").innerHTML = choices.map(i => `<option value="${i.month}">${fmtMonth(i.first)} (due ${fmtDate(i.due)})</option>`).join("");
   $("p_month").value = month && choices.some(i => i.month === month) ? month : choices[0].month;
+  $("p_month")._choices = choices;
+  fillPayCount(1);
   $("p_typeBox").classList.toggle("hidden", !(kind === "loan" && !isIO(r)));
   if (kind === "loan") {
     fillLoanPayTypes(r, isIO(r) ? "interest" : "emi");
   } else $("p_amt").value = r.monthly_amount;
   $("p_date").value = ymd(today); $("p_note").value = "";
-  updLate();
+  updLate(); updMulti();
   $("payForm").classList.remove("hidden"); $("payDone").classList.add("hidden");
   $("payErr").textContent = ""; $("payDlg").showModal();
 }
@@ -1256,8 +1269,38 @@ function updLate() {
   const due = dueOf(r, $("p_month").value), d = Math.round((parseYmd($("p_date").value) - due) / DAY);
   $("p_late").textContent = d > 0 ? `Late payment: ${d} day${d > 1 ? "s" : ""} after the due date (${fmtDate(due)}).` : "";
 }
-$("p_month").addEventListener("change", updLate);
-$("p_type").addEventListener("change", () => { const o = $("p_type").selectedOptions[0]; if (o?.dataset.amt) $("p_amt").value = o.dataset.amt; });
+$("p_month").addEventListener("change", () => { fillPayCount(1); updLate(); updMulti(); });
+// months selected = starting month + following unpaid months
+function payMonths() {
+  const ch = $("p_month")._choices || [], i0 = ch.findIndex(i => i.month === $("p_month").value);
+  return ch.slice(i0, i0 + Number($("p_count").value || 1));
+}
+function fillPayCount(sel) {
+  const ch = $("p_month")._choices || [], i0 = Math.max(0, ch.findIndex(i => i.month === $("p_month").value)), n = ch.length - i0;
+  $("p_count").innerHTML = Array.from({ length: n }, (_, k) => k + 1).map(c => {
+    const last = ch[i0 + c - 1];
+    return `<option value="${c}">${c === 1 ? "1 month" : c === n && n > 2 ? `All ${c} remaining (till ${fmtMonth(last.first)})` : `${c} months (till ${fmtMonth(last.first)})`}</option>`; }).join("");
+  $("p_count").value = String(Math.min(sel, n));
+}
+function payAmountFor(i) {   // amount for one month in a multi-month payment
+  const r = payObj();
+  if (payKind !== "loan") return Number($("p_amt").value || 0);
+  const ex = loanBalance(r).expect.get(i.month) || { amount: 0, interest: 0 };
+  return ($("p_type").value === "interest" || isIO(r)) ? ex.interest : ex.amount;
+}
+function updMulti() {
+  const ms = payMonths(), multi = ms.length > 1;
+  $("p_amtLbl").textContent = multi ? (payKind === "loan" ? "Amount (first month)" : "Amount per month (₹)") : "Amount (₹)";
+  $("p_amt").readOnly = multi && payKind === "loan";
+  if (!multi) { $("p_multi").textContent = ""; return; }
+  const total = ms.reduce((s2, i) => s2 + payAmountFor(i), 0), today = todayDate(), ahead = ms.filter(i => i.first > today).length;
+  $("p_multi").textContent = `Paying ${ms.length} months: ${fmtMonth(ms[0].first)} – ${fmtMonth(ms[ms.length - 1].first)}\nTotal: ${rupee(r2(total))}` +
+    (ahead ? `\n${ahead} of them in advance (marked on time).` : "") +
+    (payKind === "loan" ? `\nNote: paying future EMIs includes their interest. To repay a loan early with less interest, use “Receive principal” or “Close early” instead.` : "");
+}
+$("p_count").addEventListener("change", () => { updMulti(); updLate(); });
+$("p_amt").addEventListener("input", updMulti);
+$("p_type").addEventListener("change", () => { const o = $("p_type").selectedOptions[0]; if (o?.dataset.amt) $("p_amt").value = o.dataset.amt; updMulti(); });
 function fillLoanPayTypes(l, sel) {
   const ex = loanBalance(l).expect.get($("p_month").value) || { amount: 0, interest: 0 };
   $("p_type").innerHTML = isIO(l) ? `<option value="interest" data-amt="${ex.interest}">Interest ${rupee(ex.interest)}</option>`
@@ -1267,14 +1310,20 @@ function fillLoanPayTypes(l, sel) {
 $("p_month").addEventListener("change", () => { if (payKind === "loan") fillLoanPayTypes(payObj(), $("p_type").value || "emi"); }); $("p_date").addEventListener("change", updLate);
 $("payForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const isLoan = payKind === "loan";
-  const rec = { [isLoan ? "loan_id" : "rd_id"]: $("p_rid").value, month: $("p_month").value, amount: Number($("p_amt").value), paid_on: $("p_date").value, note: $("p_note").value.trim() || null };
-  if (isLoan) rec.kind = $("p_type").value || "emi";
-  const { data: saved, error } = await sb.from(isLoan ? "loan_payments" : "rd_payments").insert(rec).select().single();
+  const isLoan = payKind === "loan", ms = payMonths();
+  if (ms.length > 1 && !confirm(`Mark ${ms.length} months (${fmtMonth(ms[0].first)} – ${fmtMonth(ms[ms.length - 1].first)}) as paid?`)) return;
+  const recs = ms.map((i, k) => {
+    const rec = { [isLoan ? "loan_id" : "rd_id"]: $("p_rid").value, month: i.month, amount: k === 0 && !(isLoan && ms.length > 1) ? Number($("p_amt").value) : r2(payAmountFor(i)),
+      paid_on: $("p_date").value, note: ($("p_note").value.trim() || (ms.length > 1 ? `paid together (${ms.length} months)` : "")) || null };
+    if (isLoan) rec.kind = isIO(payObj()) ? "interest" : ($("p_type").value || "emi");
+    return rec;
+  });
+  const { data: savedAll, error } = await sb.from(isLoan ? "loan_payments" : "rd_payments").insert(recs).select();
   if (error) { $("payErr").textContent = error.message; return; }
+  const saved = savedAll.sort((a, b) => a.month.localeCompare(b.month))[0];
   await loadData();   // refresh totals first so the receipt shows updated "paid so far"
   const r = isLoan ? loans.find(x => x.id === saved.loan_id) : rds.find(x => x.id === saved.rd_id), p = persons.find(x => x.id === r.person_id);
-  const txt = isLoan ? loanReceiptText(p, r, saved) : receiptText(p, r, saved);
+  const txt = savedAll.length > 1 ? multiReceiptText(p, r, savedAll, isLoan) : isLoan ? loanReceiptText(p, r, saved) : receiptText(p, r, saved);
   notifyPayment(isLoan ? "loan" : "rd", saved.id);
   $("payDoneMsg").textContent = txt;
   $("payShareWa").href = waLinkText(p.phone, txt);
@@ -1282,6 +1331,12 @@ $("payForm").addEventListener("submit", async (e) => {
   if (!$("payDlg").open) $("payDlg").showModal();
 });
 
+function multiReceiptText(p, r, list, isLoan) {
+  const ms = list.slice().sort((a, b) => a.month.localeCompare(b.month)), total = ms.reduce((s2, x) => s2 + Number(x.amount), 0);
+  const st = isLoan ? loanSt(r) : statusOf(r), name = isLoan ? loanName(r) : rdName(r);
+  return `Dear ${p.name}, payment received for your ${name}.\nMonths: ${fmtMonth(parseYmd(ms[0].month))} – ${fmtMonth(parseYmd(ms[ms.length - 1].month))} (${ms.length} months)\nTotal amount: ${rupee(total)}\nPaid on: ${fmtDate(parseYmd(ms[0].paid_on))}` +
+    `\nPaid so far: ${st.paidCount} of ${st.total} months${st.kind === "adv" ? " – all paid in advance" : ""}\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
+}
 function receiptText(p, r, pm) {
   const due = dueOf(r, pm.month), late = parseYmd(pm.paid_on) > due;
   const st = statusOf(r);
@@ -2053,7 +2108,7 @@ function renderProfile() {
 /* ---------- Quick collect ---------- */
 function collectItems() {
   const out = [], pById = new Map(persons.map(p => [p.id, p]));
-  for (const r of rds) { const st = statusOf(r); if (st.kind === "closed") continue;
+  for (const r of rds) { const st = statusOf(r); if (st.kind === "closed" || st.kind === "adv") continue;
     out.push({ kind: "rd", id: r.id, p: pById.get(r.person_id), st, label: rdName(r), acc: r.account_no,
       txt: st.kind === "done" ? "All paid – ready to close" : st.kind === "over" ? `${st.overdue.length} pending · ${rupee(st.overdue.length * r.monthly_amount)}` : `${rupee(r.monthly_amount)} due ${fmtDate(st.next.due)}` }); }
   for (const l of loans) { if (l.closed_on) continue; const st = loanSt(l), b = loanBalance(l, st);

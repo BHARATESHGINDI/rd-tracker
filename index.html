@@ -238,6 +238,11 @@
   body.dark .fc-warn { background:#3b1219; color:#fca5a5; } body.dark .fc-ok { background:#0f2f25; color:#86efac; }
   .formsec { margin:16px 0 0; padding-top:10px; border-top:1px dashed #ddd6fe; font-weight:700; color:#6d28d9; font-size:14px; }
   .docrow .docico { font-size:26px; } body.dark .formsec { border-color:#3b3766; color:#c4b5fd; }
+  .selc { width:30px; text-align:center; } .selc input { width:18px; height:18px; accent-color:#7c3aed; cursor:pointer; }
+  .selbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:8px 10px; margin-bottom:8px; border-radius:10px; background:#f5f3ff; border:1px dashed #c4b5fd; }
+  .selbar.on { background:#ede9fe; border-style:solid; } .selbar button:disabled { opacity:.45; cursor:default; }
+  .selchips { display:flex; flex-wrap:wrap; gap:6px; } .chipm { background:#ede9fe; color:#5b21b6; border-radius:20px; padding:3px 10px; font-size:13px; font-weight:600; }
+  body.dark .selbar { background:#221f40; border-color:#3b3766; } body.dark .selbar.on { background:#2e2560; } body.dark .chipm { background:#2e2560; color:#ddd6fe; }
   /* ---------- avatars ---------- */
   .avatar { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; font-weight:700; color:#fff;
     background:linear-gradient(135deg,#6366f1,#db2777); background-size:cover; background-position:center; vertical-align:middle;
@@ -341,10 +346,11 @@
     <h2>Record payment</h2>
     <div id="payWho" class="muted"></div>
     <input type="hidden" id="p_rid">
-    <div class="grid2">
+    <div class="grid2" id="p_pick">
       <div><label>Starting month</label><select id="p_month"></select></div>
       <div><label>How many months</label><select id="p_count"></select></div>
     </div>
+    <div id="p_selList" class="hidden"></div>
     <div id="p_typeBox" class="hidden"><label>Payment type</label><select id="p_type"></select></div>
     <div class="grid2">
       <div><label id="p_amtLbl">Amount (₹)</label><input id="p_amt" type="number" min="0" step="0.01" required></div>
@@ -842,12 +848,36 @@ function instalmentTable(r, st, adminMode) {
       const d = Math.round((i.due - today) / DAY);
       const remind = new Date(i.first.getFullYear(), i.first.getMonth(), REMIND_DAY);
       status = i.due < today ? `<span class="badge b-over">${t("Pending (late)")}</span>` : today >= remind ? `<span class="badge b-due">${t("Due {d}", { d: fmtDate(i.due) })}</span>` : `<span class="muted">${t("Upcoming")}</span>`;
-      if (adminMode && i.due - today <= 31 * DAY) action = `<button class="small" data-pay="${r.id}" data-month="${i.month}">Mark paid</button>`;
+      if (adminMode) action = `<button class="small" data-pay="${r.id}" data-month="${i.month}">Mark paid</button>`;
     }
-    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td>${status}</td>${showReceipt ? `<td>${action}</td>` : ""}</tr>`;
+    const cb = adminMode ? `<td class="selc">${p ? "" : `<input type="checkbox" class="msel" data-msel="rd:${r.id}" value="${i.month}" aria-label="Select ${fmtMonth(i.first)}">`}</td>` : "";
+    return `<tr>${cb}<td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td>${status}</td>${showReceipt ? `<td>${action}</td>` : ""}</tr>`;
   }).join("");
-  return `<table><thead><tr><th>#</th><th>${t("Month")}</th><th class="hide-sm">${t("Due date")}</th><th>${t("Status")}</th>${showReceipt ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>`;
+  const selBar = adminMode && st.unpaid.length ? selectBar("rd", r.id) : "";
+  return selBar + `<table><thead><tr>${adminMode ? `<th class="selc">${st.unpaid.length ? `<input type="checkbox" data-mselall="rd:${r.id}" aria-label="Select all unpaid">` : ""}</th>` : ""}<th>#</th><th>${t("Month")}</th><th class="hide-sm">${t("Due date")}</th><th>${t("Status")}</th>${showReceipt ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>`;
 }
+
+function selectBar(kind, id) {
+  return `<div class="selbar" id="selbar_${kind}_${id}"><span class="muted">☑️ Tick the months the customer is paying, then</span>
+    <button class="primary small" data-paysel="${kind}:${id}" disabled>Mark 0 selected as paid</button></div>`;
+}
+function updSelBar(key) {
+  const [kind, id] = key.split(":"), boxes = [...document.querySelectorAll(`[data-msel="${key}"]`)], n = boxes.filter(b => b.checked).length;
+  const btn = document.querySelector(`[data-paysel="${key}"]`); if (btn) { btn.disabled = !n; btn.textContent = `Mark ${n} selected as paid`; }
+  const all = document.querySelector(`[data-mselall="${key}"]`); if (all) { all.checked = n && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
+  document.getElementById(`selbar_${kind}_${id}`)?.classList.toggle("on", n > 0);
+}
+document.addEventListener("change", (e) => {
+  const b = e.target;
+  if (b.dataset?.msel) updSelBar(b.dataset.msel);
+  else if (b.dataset?.mselall) { document.querySelectorAll(`[data-msel="${b.dataset.mselall}"]`).forEach(x => x.checked = b.checked); updSelBar(b.dataset.mselall); }
+});
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-paysel]"); if (!btn) return;
+  const key = btn.dataset.paysel, [kind, id] = key.split(":");
+  const months = [...document.querySelectorAll(`[data-msel="${key}"]:checked`)].map(x => x.value);
+  if (months.length) openPayDlg(id, months[0], kind, months);
+});
 
 /* ===== Customer view ===== */
 function renderCustomerHome() {
@@ -1242,8 +1272,9 @@ $("rdForm").addEventListener("submit", async (e) => {
 
 let payKind = "rd";
 const payObj = () => payKind === "loan" ? loans.find(x => x.id === $("p_rid").value) : rds.find(x => x.id === $("p_rid").value);
-function openPayDlg(rid, month, kind = "rd") {
+function openPayDlg(rid, month, kind = "rd", selected = null) {
   payKind = kind;
+  $("payDlg")._selected = selected && selected.length ? selected : null;
   const r = kind === "loan" ? loans.find(x => x.id === rid) : rds.find(x => x.id === rid);
   const p = persons.find(x => x.id === r.person_id), st = kind === "loan" ? loanSt(r) : statusOf(r);
   if (st.kind === "closed") return;
@@ -1255,6 +1286,11 @@ function openPayDlg(rid, month, kind = "rd") {
   $("p_month").value = month && choices.some(i => i.month === month) ? month : choices[0].month;
   $("p_month")._choices = choices;
   fillPayCount(1);
+  const sel = $("payDlg")._selected;
+  $("p_pick").classList.toggle("hidden", !!sel);
+  $("p_selList").classList.toggle("hidden", !sel);
+  if (sel) $("p_selList").innerHTML = `<label>Selected months (${sel.length})</label><div class="selchips">${sel.map(m => { const i = choices.find(c => c.month === m);
+    return `<span class="chipm">${fmtMonth(i.first)}</span>`; }).join("")}</div>`;
   $("p_typeBox").classList.toggle("hidden", !(kind === "loan" && !isIO(r)));
   if (kind === "loan") {
     fillLoanPayTypes(r, isIO(r) ? "interest" : "emi");
@@ -1272,7 +1308,9 @@ function updLate() {
 $("p_month").addEventListener("change", () => { fillPayCount(1); updLate(); updMulti(); });
 // months selected = starting month + following unpaid months
 function payMonths() {
-  const ch = $("p_month")._choices || [], i0 = ch.findIndex(i => i.month === $("p_month").value);
+  const ch = $("p_month")._choices || [], sel = $("payDlg")._selected;
+  if (sel) return ch.filter(i => sel.includes(i.month));
+  const i0 = ch.findIndex(i => i.month === $("p_month").value);
   return ch.slice(i0, i0 + Number($("p_count").value || 1));
 }
 function fillPayCount(sel) {
@@ -1294,7 +1332,7 @@ function updMulti() {
   $("p_amt").readOnly = multi && payKind === "loan";
   if (!multi) { $("p_multi").textContent = ""; return; }
   const total = ms.reduce((s2, i) => s2 + payAmountFor(i), 0), today = todayDate(), ahead = ms.filter(i => i.first > today).length;
-  $("p_multi").textContent = `Paying ${ms.length} months: ${fmtMonth(ms[0].first)} – ${fmtMonth(ms[ms.length - 1].first)}\nTotal: ${rupee(r2(total))}` +
+  $("p_multi").textContent = `Paying ${ms.length} months: ${ms.length <= 4 ? ms.map(i => fmtMonth(i.first)).join(", ") : `${fmtMonth(ms[0].first)} – ${fmtMonth(ms[ms.length - 1].first)}`}\nTotal: ${rupee(r2(total))}` +
     (ahead ? `\n${ahead} of them in advance (marked on time).` : "") +
     (payKind === "loan" ? `\nNote: paying future EMIs includes their interest. To repay a loan early with less interest, use “Receive principal” or “Close early” instead.` : "");
 }
@@ -1311,7 +1349,7 @@ $("p_month").addEventListener("change", () => { if (payKind === "loan") fillLoan
 $("payForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const isLoan = payKind === "loan", ms = payMonths();
-  if (ms.length > 1 && !confirm(`Mark ${ms.length} months (${fmtMonth(ms[0].first)} – ${fmtMonth(ms[ms.length - 1].first)}) as paid?`)) return;
+  if (ms.length > 1 && !confirm(`Mark ${ms.length} months as paid?\n${ms.map(i => fmtMonth(i.first)).join(", ")}`)) return;
   const recs = ms.map((i, k) => {
     const rec = { [isLoan ? "loan_id" : "rd_id"]: $("p_rid").value, month: i.month, amount: k === 0 && !(isLoan && ms.length > 1) ? Number($("p_amt").value) : r2(payAmountFor(i)),
       paid_on: $("p_date").value, note: ($("p_note").value.trim() || (ms.length > 1 ? `paid together (${ms.length} months)` : "")) || null };
@@ -1334,7 +1372,8 @@ $("payForm").addEventListener("submit", async (e) => {
 function multiReceiptText(p, r, list, isLoan) {
   const ms = list.slice().sort((a, b) => a.month.localeCompare(b.month)), total = ms.reduce((s2, x) => s2 + Number(x.amount), 0);
   const st = isLoan ? loanSt(r) : statusOf(r), name = isLoan ? loanName(r) : rdName(r);
-  return `Dear ${p.name}, payment received for your ${name}.\nMonths: ${fmtMonth(parseYmd(ms[0].month))} – ${fmtMonth(parseYmd(ms[ms.length - 1].month))} (${ms.length} months)\nTotal amount: ${rupee(total)}\nPaid on: ${fmtDate(parseYmd(ms[0].paid_on))}` +
+  const monthsTxt = ms.length <= 4 ? ms.map(x => fmtMonth(parseYmd(x.month))).join(", ") : `${fmtMonth(parseYmd(ms[0].month))} – ${fmtMonth(parseYmd(ms[ms.length - 1].month))}`;
+  return `Dear ${p.name}, payment received for your ${name}.\nMonths: ${monthsTxt} (${ms.length} months)\nTotal amount: ${rupee(total)}\nPaid on: ${fmtDate(parseYmd(ms[0].paid_on))}` +
     `\nPaid so far: ${st.paidCount} of ${st.total} months${st.kind === "adv" ? " – all paid in advance" : ""}\nThank you.` + (AGENT_NAME ? `\n- ${AGENT_NAME}` : "");
 }
 function receiptText(p, r, pm) {
@@ -1683,11 +1722,14 @@ function loanTable(l, st, adminMode) {
     } else {
       const remind = new Date(i.first.getFullYear(), i.first.getMonth(), REMIND_DAY);
       status = i.due < today ? `<span class="badge b-over">${t("Pending (late)")}</span>` : today >= remind ? `<span class="badge b-due">${t("Due {d}", { d: fmtDate(i.due) })}</span>` : `<span class="muted">${t("Upcoming")}</span>`;
-      if (canEdit && i.due - today <= 31 * DAY) action = `<button class="small" data-pay-loan="${l.id}" data-month="${i.month}">Mark paid</button>`;
+      if (canEdit) action = `<button class="small" data-pay-loan="${l.id}" data-month="${i.month}">Mark paid</button>`;
     }
-    return `<tr><td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td class="hide-sm">${p ? rupee(p.amount) : b.expect.get(i.month) ? `${rupee(b.expect.get(i.month).amount)}<div class="muted" style="font-size:11px">${isIO(l) ? "" : `${rupee(b.expect.get(i.month).principal)} + `}${rupee(b.expect.get(i.month).interest)} ${t("int.")}</div>` : "–"}</td><td>${status}</td>${adminMode ? `<td>${action}</td>` : ""}</tr>`;
+    const selectable = canEdit && !p && !st.notNeeded?.has(i.month);
+    const cb = canEdit ? `<td class="selc">${selectable ? `<input type="checkbox" class="msel" data-msel="loan:${l.id}" value="${i.month}" aria-label="Select ${fmtMonth(i.first)}">` : ""}</td>` : "";
+    return `<tr>${cb}<td>${i.no}</td><td>${fmtMonth(i.first)}</td><td class="hide-sm">${fmtDate(i.due)}</td><td class="hide-sm">${p ? rupee(p.amount) : b.expect.get(i.month) ? `${rupee(b.expect.get(i.month).amount)}<div class="muted" style="font-size:11px">${isIO(l) ? "" : `${rupee(b.expect.get(i.month).principal)} + `}${rupee(b.expect.get(i.month).interest)} ${t("int.")}</div>` : "–"}</td><td>${status}</td>${adminMode ? `<td>${action}</td>` : ""}</tr>`;
   }).join("");
-  return `<table><thead><tr><th>#</th><th>${t("Month")}</th><th class="hide-sm">${t("Due date")}</th><th class="hide-sm">${t(isIO(l) ? "Interest amount" : "EMI amount")}</th><th>${t("Status")}</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` + prinTable(l, adminMode);
+  const selBar = canEdit && st.unpaid.length ? selectBar("loan", l.id) : "";
+  return selBar + `<table><thead><tr>${canEdit ? `<th class="selc">${st.unpaid.length ? `<input type="checkbox" data-mselall="loan:${l.id}" aria-label="Select all unpaid">` : ""}</th>` : ""}<th>#</th><th>${t("Month")}</th><th class="hide-sm">${t("Due date")}</th><th class="hide-sm">${t(isIO(l) ? "Interest amount" : "EMI amount")}</th><th>${t("Status")}</th>${adminMode ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` + prinTable(l, adminMode);
 }
 
 function prinTable(l, adminMode) {

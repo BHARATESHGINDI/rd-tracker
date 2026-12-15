@@ -243,6 +243,49 @@
   .selbar.on { background:#ede9fe; border-style:solid; } .selbar button:disabled { opacity:.45; cursor:default; }
   .selchips { display:flex; flex-wrap:wrap; gap:6px; } .chipm { background:#ede9fe; color:#5b21b6; border-radius:20px; padding:3px 10px; font-size:13px; font-weight:600; }
   body.dark .selbar { background:#221f40; border-color:#3b3766; } body.dark .selbar.on { background:#2e2560; } body.dark .chipm { background:#2e2560; color:#ddd6fe; }
+  /* ---------- key & padlock login ---------- */
+  #login { max-width:400px; overflow:hidden; }
+  .kbrand { font-size:20px; font-weight:700; background:linear-gradient(90deg,#4f46e5,#db2777); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .ktitle { text-align:center; font-size:22px; margin:6px 0 2px; transition:color .3s; }
+  .ksub { text-align:center; margin-bottom:6px; min-height:18px; }
+  .kstage { position:relative; transition:padding-top .45s cubic-bezier(.2,.8,.3,1); }
+  .kfields { max-height:260px; overflow:hidden; transition:max-height .4s ease, opacity .3s ease; }
+  .kstage.v { padding-top:178px; } .kstage.v .kfields { max-height:0; opacity:0; }
+  .kstage.v .kbtn { pointer-events:none; opacity:.85; }
+  .klock { position:absolute; left:50%; top:0; width:178px; margin-left:-89px; z-index:3; opacity:0; transform:translateY(-14px) scale(.75); pointer-events:none;
+    transition:opacity .35s ease, transform .45s cubic-bezier(.3,1.6,.5,1); filter:drop-shadow(0 10px 18px rgba(161,98,7,.35)); }
+  .kstage.v .klock { opacity:1; transform:none; }
+  #kShackle { transition:transform .45s cubic-bezier(.3,1.6,.5,1); transform-origin:145px 92px; }
+  .klock.ok #kShackle { transform:translateY(-22px) rotate(-14deg); }
+  .klock.bad { animation:kShake .5s ease; filter:drop-shadow(0 0 18px rgba(239,68,68,.75)); }
+  .klock.bad #kBody rect:first-child { fill:#ef4444; transition:fill .2s; }
+  .klock.ok #kBody { animation:kFadeOut .35s .35s ease forwards; } .klock.ok #kShackle { animation:kFadeOut .35s .45s ease forwards; }
+  .klock.ok #kSeal { animation:kSeal .55s .5s cubic-bezier(.3,1.7,.5,1) forwards; transform-origin:100px 115px; }
+  .klock.ok { filter:drop-shadow(0 0 24px rgba(34,197,94,.55)); }
+  @keyframes kShake { 0%,100% { transform:none; } 20% { transform:translateX(-10px) rotate(-3deg); } 40% { transform:translateX(9px) rotate(3deg); } 60% { transform:translateX(-6px); } 80% { transform:translateX(4px); } }
+  @keyframes kFadeOut { to { opacity:0; transform:scale(.85); } }
+  @keyframes kSeal { from { opacity:0; transform:scale(.3) rotate(-40deg); } to { opacity:1; transform:none; } }
+  .kpin { transition:transform .2s; transform-box:fill-box; transform-origin:center bottom; }
+  .klock.testing .kpin { animation:kPin .32s ease-in-out infinite alternate; }
+  .klock.testing .kpin:nth-child(2n) { animation-delay:.12s; } .klock.testing .kpin:nth-child(3n) { animation-delay:.2s; }
+  @keyframes kPin { to { transform:translateY(-7px); } }
+  .klock.bad .kpin rect { fill:#fecaca; }
+  .kkeywrap { position:relative; z-index:2; margin:12px auto 4px; width:100%; max-width:320px; }
+  .kkey { width:100%; display:block; overflow:visible; transition:transform .55s cubic-bezier(.5,0,.3,1); filter:drop-shadow(0 4px 6px rgba(161,98,7,.3)); }
+  .kkey.turn #kKeyInner { animation:kTurn .35s ease; transform-origin:150px 30px; }
+  .kkey.gone { opacity:0; transition:transform .55s cubic-bezier(.5,0,.3,1), opacity .35s .3s ease; }
+  @keyframes kTurn { 50% { transform:scaleY(.35); } }
+  .ktooth { transform-box:fill-box; transform-origin:top; animation:kCut .35s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes kCut { from { transform:scaleY(0); } }
+  .kkey.bad .ktooth { fill:#ef4444; transition:fill .2s; }
+  .kspark { animation:kSpark .55s ease-out forwards; }
+  @keyframes kSpark { from { opacity:1; transform:translate(0,0) scale(1); } to { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.2); } }
+  .kshard { position:absolute; width:12px; height:22px; z-index:4; pointer-events:none; clip-path:polygon(50% 0,100% 100%,0 100%);
+    animation:kBurst .9s cubic-bezier(.15,.7,.3,1) forwards; }
+  @keyframes kBurst { from { opacity:1; transform:translate(-50%,-50%) rotate(0); } to { opacity:0; transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)); } }
+  .kok-title { color:#16a34a !important; } .kbad-title { color:#dc2626 !important; }
+  body.dark .khole { fill:#1c1a33; }
+  @media (prefers-reduced-motion: reduce) { .klock, .kkey, .kstage, .kfields { transition:none !important; } }
   /* ---------- avatars ---------- */
   .avatar { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex:none; font-weight:700; color:#fff;
     background:linear-gradient(135deg,#6366f1,#db2777); background-size:cover; background-position:center; vertical-align:middle;
@@ -293,17 +336,52 @@
   <button class="small" id="idleStay">Stay logged in</button></div>
 <main>
   <div id="login" class="card hidden">
-    <div style="text-align:center;margin-bottom:8px"><div style="font-size:40px">💰</div>
-      <div style="font-size:20px;font-weight:700;background:linear-gradient(90deg,#4f46e5,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent">RD &amp; Loan Tracker</div></div>
+    <div style="text-align:center;margin-bottom:8px"><div class="kbrand">💰 RD &amp; Loan Tracker</div></div>
     <div class="actions" style="justify-content:center;margin:0 0 6px"><button type="button" class="small" data-lang="en">English</button><button type="button" class="small" data-lang="kn">ಕನ್ನಡ</button></div>
-    <h2 data-i18n="Login">Login</h2>
-    <form id="loginForm">
-      <label data-i18n="Mobile number (customers) or email (admin)">Mobile number (customers) or email (admin)</label>
-      <input id="loginId" required autocomplete="username" inputmode="email" placeholder="98XXXXXXXX">
-      <label data-i18n="Password">Password</label><input type="password" id="loginPass" required autocomplete="current-password">
-      <div class="actions"><button class="primary" type="submit" data-i18n="Login">Login</button></div>
-      <div id="loginErr" class="err"></div>
-    </form>
+    <h2 id="kTitle" class="ktitle" data-i18n="Login">Login</h2>
+    <div id="kSub" class="ksub muted" data-i18n="Every character you type cuts your key">Every character you type cuts your key</div>
+    <div id="kStage" class="kstage">
+      <!-- padlock (appears when you log in) -->
+      <svg id="kLock" class="klock" viewBox="0 0 200 190" aria-hidden="true">
+        <defs>
+          <linearGradient id="kGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".45" stop-color="#f5b83d"/><stop offset=".75" stop-color="#c98a12"/><stop offset="1" stop-color="#8a5a06"/></linearGradient>
+          <linearGradient id="kGoldH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9780a"/><stop offset=".5" stop-color="#ffe7a1"/><stop offset="1" stop-color="#b9780a"/></linearGradient>
+          <linearGradient id="kGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3350"/><stop offset="1" stop-color="#14101f"/></linearGradient>
+          <radialGradient id="kGreen" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#86efac"/><stop offset=".6" stop-color="#22c55e"/><stop offset="1" stop-color="#15803d"/></radialGradient>
+        </defs>
+        <path id="kShackle" d="M55 92 V62 a45 45 0 0 1 90 0 V92" fill="none" stroke="url(#kGoldH)" stroke-width="15" stroke-linecap="round"/>
+        <g id="kBody">
+          <rect x="22" y="82" width="156" height="98" rx="18" fill="url(#kGold)" stroke="#8a5a06" stroke-width="2"/>
+          <rect x="36" y="96" width="128" height="58" rx="9" fill="url(#kGlass)" stroke="#6b4a0a" stroke-width="2"/>
+          <g id="kPins"></g>
+          <rect x="30" y="160" width="140" height="10" rx="5" fill="url(#kGoldH)" opacity=".9"/>
+        </g>
+        <g id="kSeal" opacity="0">
+          <path d="M100 52 l12 9 14-3 5 13 13 6-3 14 9 12-9 12 3 14-13 6-5 13-14-3-12 9-12-9-14 3-5-13-13-6 3-14-9-12 9-12-3-14 13-6 5-13 14 3z" fill="url(#kGreen)" stroke="#15803d" stroke-width="2"/>
+          <path d="M80 117 l14 14 28-30" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+      </svg>
+      <form id="loginForm">
+        <div class="kfields">
+          <label data-i18n="Mobile number (customers) or email (admin)">Mobile number (customers) or email (admin)</label>
+          <input id="loginId" required autocomplete="username" inputmode="email" placeholder="98XXXXXXXX">
+          <label data-i18n="Password">Password</label><input type="password" id="loginPass" required autocomplete="current-password">
+        </div>
+        <!-- the key: one tooth per character -->
+        <div class="kkeywrap"><svg id="kKey" class="kkey" viewBox="0 0 320 70" aria-hidden="true">
+          <g id="kKeyInner">
+            <rect x="14" y="22" width="248" height="16" rx="4" fill="url(#kGold)" stroke="#8a5a06" stroke-width="1.5"/>
+            <rect x="14" y="27" width="248" height="3" fill="#8a5a06" opacity=".35"/>
+            <g id="kTeeth"></g>
+            <circle cx="286" cy="30" r="26" fill="url(#kGold)" stroke="#8a5a06" stroke-width="2"/>
+            <circle cx="286" cy="30" r="10" fill="#f5f3ff" stroke="#8a5a06" stroke-width="2" class="khole"/>
+            <g id="kSparks"></g>
+          </g>
+        </svg></div>
+        <div class="actions"><button id="kBtn" class="primary kbtn" type="submit" data-i18n="Login">Login</button></div>
+        <div id="loginErr" class="err" style="text-align:center"></div>
+      </form>
+    </div>
   </div>
   <div id="view"></div>
 </main>
@@ -569,7 +647,9 @@ const loginEmail = (phone) => `${cleanPhone(phone)}@${LOGIN_DOMAIN}`;
 /* ---------- Language (English / ಕನ್ನಡ) – customer screens ---------- */
 let lang = (() => { try { return localStorage.getItem("rdLang") || "en"; } catch { return "en"; } })();
 const KN = {
-  "Hello": "ನಮಸ್ಕಾರ", "Paid in advance ✓": "ಮುಂಗಡವಾಗಿ ಪಾವತಿಸಲಾಗಿದೆ ✓", "My RDs & Loans": "ನನ್ನ RD ಮತ್ತು ಸಾಲಗಳು", "My Profile": "ನನ್ನ ಪ್ರೊಫೈಲ್", "Logout": "ಲಾಗ್ ಔಟ್",
+  "Hello": "ನಮಸ್ಕಾರ", "Every character you type cuts your key": "ನೀವು ಟೈಪ್ ಮಾಡುವ ಪ್ರತಿ ಅಕ್ಷರ ನಿಮ್ಮ ಕೀಲಿಯನ್ನು ಕತ್ತರಿಸುತ್ತದೆ",
+  "Testing your key…": "ನಿಮ್ಮ ಕೀಲಿಯನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…", "That key didn't fit": "ಆ ಕೀಲಿ ಹೊಂದಲಿಲ್ಲ", "Check your password and try again.": "ಪಾಸ್‌ವರ್ಡ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "You're in": "ಒಳಗೆ ಬಂದಿದ್ದೀರಿ", "Opening your account…": "ನಿಮ್ಮ ಖಾತೆ ತೆರೆಯಲಾಗುತ್ತಿದೆ…", "Paid in advance ✓": "ಮುಂಗಡವಾಗಿ ಪಾವತಿಸಲಾಗಿದೆ ✓", "My RDs & Loans": "ನನ್ನ RD ಮತ್ತು ಸಾಲಗಳು", "My Profile": "ನನ್ನ ಪ್ರೊಫೈಲ್", "Logout": "ಲಾಗ್ ಔಟ್",
   "My Account": "ನನ್ನ ಖಾತೆ", "Login": "ಲಾಗಿನ್", "Password": "ಪಾಸ್‌ವರ್ಡ್",
   "Mobile number (customers) or email (admin)": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಗ್ರಾಹಕರು) ಅಥವಾ ಇಮೇಲ್ (ಆಡಳಿತ)",
   "Wrong mobile number / email or password.": "ತಪ್ಪು ಮೊಬೈಲ್ ಸಂಖ್ಯೆ / ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್.",
@@ -2800,19 +2880,117 @@ setInterval(idleCheck, 1000);
 // returning to the app after a long time (e.g. phone was locked) -> check right away
 document.addEventListener("visibilitychange", () => { if (!document.hidden) idleCheck(); });
 
+/* ---------- Key & padlock login animation ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const kWait = (ms) => new Promise(r => setTimeout(r, ms));
+let kPrevLen = 0;
+function kDrawTeeth() {
+  const v = $("loginPass").value, n = Math.min(v.length, 13), g = $("kTeeth");
+  g.innerHTML = "";
+  for (let i = 0; i < n; i++) {
+    const code = v.charCodeAt(i), depth = 7 + ((code * 7 + i * 3) % 12), x = 22 + i * 18;
+    const tooth = document.createElementNS(SVGNS, "path");
+    tooth.setAttribute("d", `M${x} 37 L${x + 2} ${37 + depth} L${x + 10} ${37 + depth} L${x + 12} 37 Z`);
+    tooth.setAttribute("fill", "url(#kGold)"); tooth.setAttribute("stroke", "#8a5a06"); tooth.setAttribute("stroke-width", "1");
+    if (i >= kPrevLen && !reduceMotion()) tooth.classList.add("ktooth");
+    tooth.classList.add("ktoothbase");
+    g.appendChild(tooth);
+    if (i === n - 1 && n > kPrevLen && !reduceMotion()) kSparks(x + 6, 37 + depth);
+  }
+  kPrevLen = n;
+  // pins inside the lock mirror the key
+  const pins = $("kPins"); pins.innerHTML = "";
+  const m = Math.max(4, Math.min(6, n || 6));
+  for (let i = 0; i < m; i++) {
+    const px = 50 + i * (100 / (m - 1 || 1)), h = 14 + ((v.charCodeAt(i) || 50) * 5 % 18);
+    const pin = document.createElementNS(SVGNS, "g"); pin.setAttribute("class", "kpin");
+    pin.innerHTML = `<rect x="${px - 4}" y="${146 - h - 22}" width="8" height="22" rx="3" fill="#e5e7eb"/><rect x="${px - 3}" y="${146 - h}" width="6" height="${h}" rx="2" fill="url(#kGoldH)"/>`;
+    pins.appendChild(pin);
+  }
+}
+function kSparks(x, y) {
+  const g = $("kSparks");
+  for (let k = 0; k < 7; k++) {
+    const c = document.createElementNS(SVGNS, "circle"), a = Math.PI * (0.15 + Math.random() * 0.7), d = 10 + Math.random() * 16;
+    c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", 1.6 + Math.random() * 1.6);
+    c.setAttribute("fill", ["#fde047", "#fb923c", "#fff7ae"][k % 3]); c.setAttribute("class", "kspark");
+    c.style.setProperty("--dx", `${Math.cos(a) * d * (Math.random() < .5 ? -1 : 1)}px`); c.style.setProperty("--dy", `${Math.sin(a) * d}px`);
+    g.appendChild(c); setTimeout(() => c.remove(), 600);
+  }
+}
+$("loginPass").addEventListener("input", kDrawTeeth);
+function kInsertKey() {   // slide the key's tip into the padlock
+  const key = $("kKey"), lock = $("kLock").getBoundingClientRect(), kr = key.getBoundingClientRect();
+  const ks = kr.width / 320, ls = lock.width / 200;
+  const s = (150 * ls) / (272 * ks);                       // blade fits inside the lock body
+  key.style.transformOrigin = `${286 * ks}px ${30 * ks}px`;  // pivot on the key's round head
+  const dx = (lock.left + 178 * ls + 26 * ks * s) - (kr.left + 286 * ks), dy = (lock.top + 126 * ls) - (kr.top + 30 * ks);
+  key.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
+}
+function kBurst() {
+  const stage = $("kStage"), lr = $("kLock").getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  const cx = lr.left - sr.left + lr.width / 2, cy = lr.top - sr.top + lr.height * 0.6;
+  for (let k = 0; k < 18; k++) {
+    const el = document.createElement("div"), a = (k / 18) * Math.PI * 2 + Math.random() * .3, d = 90 + Math.random() * 80;
+    el.className = "kshard"; el.style.left = cx + "px"; el.style.top = cy + "px";
+    el.style.background = ["#facc15", "#f59e0b", "#1e1b4b", "#fde68a", "#22c55e"][k % 5];
+    el.style.setProperty("--dx", `${Math.cos(a) * d}px`); el.style.setProperty("--dy", `${Math.sin(a) * d}px`); el.style.setProperty("--rot", `${(Math.random() * 2 - 1) * 540}deg`);
+    stage.appendChild(el); setTimeout(() => el.remove(), 950);
+  }
+}
+function kSetTitle(text, cls, sub) {
+  const ti = $("kTitle"); ti.textContent = text; ti.classList.remove("kok-title", "kbad-title"); if (cls) ti.classList.add(cls);
+  $("kSub").textContent = sub || "";
+}
+function kReset() {
+  $("kStage").classList.remove("v"); $("kLock").classList.remove("ok", "bad", "testing");
+  $("kKey").classList.remove("bad", "turn", "gone"); $("kKey").style.transform = "";
+  kSetTitle(t("Login"), "", t("Every character you type cuts your key"));
+}
+// runs the whole animation around the real sign-in; resolves when the app may open
+async function kLoginAnimation(signIn) {
+  if (reduceMotion()) return signIn;
+  kDrawTeeth();
+  $("kStage").classList.add("v"); kSetTitle(t("Login"), "", t("Testing your key…"));
+  await kWait(420); kInsertKey();
+  await kWait(560); $("kKey").classList.add("turn"); $("kLock").classList.add("testing");
+  const [res] = await Promise.all([signIn, kWait(650)]);
+  $("kLock").classList.remove("testing");
+  if (res.error) {
+    $("kLock").classList.add("bad"); $("kKey").classList.add("bad");
+    kSetTitle(t("That key didn't fit"), "kbad-title", t("Check your password and try again."));
+    await kWait(900);
+    $("kStage").classList.remove("v"); $("kKey").style.transform = ""; $("kLock").classList.remove("bad");
+    await kWait(500); $("kKey").classList.remove("bad", "turn");
+    return res;
+  }
+  $("kLock").classList.add("ok"); $("kKey").classList.add("gone"); kSetTitle(t("You're in"), "kok-title", t("Opening your account…"));
+  setTimeout(kBurst, 380);
+  await kWait(1500);
+  return res;
+}
+let loginAnim = null;
+kDrawTeeth();
+
 /* ---------- Auth ---------- */
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault(); $("loginErr").textContent = ""; markActive();
   const id = $("loginId").value.trim();
   const email = id.includes("@") ? id : loginEmail(id);
   if (!id.includes("@") && cleanPhone(id).length !== 10) { $("loginErr").textContent = t("Enter your 10-digit mobile number."); return; }
-  const { error } = await sb.auth.signInWithPassword({ email, password: $("loginPass").value });
+  const signIn = sb.auth.signInWithPassword({ email, password: $("loginPass").value });
+  loginAnim = kLoginAnimation(signIn);
+  const { error } = await loginAnim;
+  loginAnim = null;
   if (error) $("loginErr").textContent = error.message === "Invalid login credentials" ? t("Wrong mobile number / email or password.") : error.message;
 });
 $("logoutBtn").addEventListener("click", () => sb.auth.signOut());
 
 async function onSession(session) {
   const li = !!session;
+  if (li && loginAnim) await loginAnim;   // let the padlock finish opening first
+  if (!li) { kReset(); $("loginPass").value = ""; kDrawTeeth(); }
   if (li && Date.now() - Math.max(lastActive, storedActive()) > IDLE_LIMIT_MS) {
     // saved session from long ago (app reopened after idle) -> require login again
     markActive(); await sb.auth.signOut();
